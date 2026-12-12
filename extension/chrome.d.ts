@@ -14,6 +14,7 @@ interface ChromeMessageSender {
 
 interface ChromeStorageArea {
   get(keys: string | readonly string[] | null): Promise<Record<string, unknown>>;
+  getKeys?(): Promise<string[]>;
   set(items: Record<string, unknown>): Promise<void>;
   remove(keys: string | readonly string[]): Promise<void>;
 }

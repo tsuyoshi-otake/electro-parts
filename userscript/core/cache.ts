@@ -63,14 +63,16 @@ export class LruCache {
     const key = productCacheKey(storeId, pageKey, this.namespace);
     const entry = parse<ProductEntry>(await this.storage.get(key));
     if (entry === null || typeof entry.datasetVersion !== 'string' || typeof entry.storedAt !== 'number') return null;
-    await this.touch(key);
+    // Recency is best effort on a hit: an unavailable index must not hide a
+    // readable body offline. The next touch reconciles it with stored keys.
+    await this.touch(key, 'read').catch(() => undefined);
     return entry;
   }
 
   async putProduct(storeId: string, pageKey: string, entry: ProductEntry): Promise<void> {
     const key = productCacheKey(storeId, pageKey, this.namespace);
     await this.storage.set(key, JSON.stringify(entry));
-    await this.touch(key);
+    await this.touch(key, 'write');
   }
 
   async getManifest(storeId: string): Promise<ManifestEntry | null> {
@@ -88,31 +90,30 @@ export class LruCache {
   }
 
   /** Moves `key` to the most-recent end and evicts the least recent entries beyond `maxEntries`. */
-  private touch(key: string): Promise<void> {
-    const update = this.updates.then(() => this.touchNow(key));
+  private touch(key: string, operation: 'read' | 'write'): Promise<void> {
+    const update = this.updates.then(() => this.touchNow(key, operation));
     this.updates = update.catch(() => undefined);
     return update;
   }
 
-  private async touchNow(key: string): Promise<void> {
+  private async touchNow(key: string, operation: 'read' | 'write'): Promise<void> {
     const indexed = await this.index();
     const productPrefix = `${this.namespace}:product:`;
-    const actual = await this.storage.keys(productPrefix);
-    // A write from another tab may have lost the index race. Treat an
-    // unindexed body as oldest so the next access deterministically repairs it.
-    const indexedActual = indexed.filter((candidate) => actual.includes(candidate));
-    const orphans = actual.filter((candidate) => !indexed.includes(candidate)).sort();
-    const list = [...indexedActual, ...orphans];
-    // Moving an already indexed key records a read. Concurrent new keys stay
-    // in deterministic key order, so independent tabs choose the same victim.
-    if (indexedActual.includes(key)) {
-      list.splice(list.indexOf(key), 1);
-      list.push(key);
+    const unindexed = new Set(await this.storage.keys(productPrefix));
+    const ordered = new Set<string>();
+    for (const candidate of indexed) {
+      if (unindexed.delete(candidate)) ordered.add(candidate);
     }
-    while (list.length > this.maxEntries) {
-      const victim = list.shift();
-      if (victim !== undefined) await this.storage.remove(victim);
+    // A write from another tab may have lost the index race. Order concurrent
+    // new keys deterministically, but promote a hit even if it was unindexed.
+    const promote = operation === 'read' || ordered.has(key);
+    for (const orphan of [...unindexed].sort()) ordered.add(orphan);
+    if (promote && ordered.delete(key)) ordered.add(key);
+    for (const victim of ordered) {
+      if (ordered.size <= this.maxEntries) break;
+      await this.storage.remove(victim);
+      ordered.delete(victim);
     }
-    await this.storage.set(`${this.namespace}:index`, JSON.stringify(list));
+    await this.storage.set(`${this.namespace}:index`, JSON.stringify([...ordered]));
   }
 }

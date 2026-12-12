@@ -129,6 +129,58 @@ describe('DataClient (stale-while-revalidate)', () => {
     expect(cold).toBeDefined();
   });
 
+  it.each(['index read', 'key listing', 'eviction', 'index write'])('keeps a readable product when %s fails and repairs the LRU after recovery', async (fault) => {
+    const host = fakeHost();
+    host.routes.set(M, json(sampleManifest()));
+    host.routes.set(P, json(sampleProduct()));
+    await run(new DataClient(host, { baseUrl: BASE }));
+    host.requests.length = 0;
+    // Simulate another tab adding an entry while the cache is at capacity.
+    const indexKey = `${NS}:index`;
+    host.store.set(dataKey('P2'), JSON.stringify({ datasetVersion: 'v1', storedAt: host.clock, body: null }));
+    host.store.set(indexKey, JSON.stringify([dataKey('P1'), dataKey('P2')]));
+    const storage = host.storage;
+    let failing = true;
+    const check = (phase: string) => {
+      if (failing && phase === fault) throw new Error('storage busy');
+    };
+    host.storage = {
+      get: async (key) => { if (key === indexKey) check('index read'); return storage.get(key); },
+      keys: async (prefix) => { check('key listing'); return storage.keys(prefix); },
+      remove: async (key) => { check('eviction'); await storage.remove(key); },
+      set: async (key, value) => { if (key === indexKey) check('index write'); await storage.set(key, value); },
+    };
+    const client = new DataClient(host, { baseUrl: BASE, maxEntries: 1 });
+    expect(kinds(await run(client))).toEqual(['ready:fresh', 'ready:fresh']);
+    expect(host.requests).toEqual([]);
+
+    host.clock += 3_600_000;
+    host.routes.set(M, new Error('offline'));
+    const offline = await run(client);
+    expect(kinds(offline)).toEqual(['ready:fresh', 'ready:stale']);
+    expect(offline.at(-1)).toMatchObject({ product: sampleProduct() });
+    failing = false;
+    expect(kinds(await run(client))).toEqual(['ready:fresh', 'ready:stale']);
+    // One expired manifest request, never a product request or a retry.
+    expect(host.requests).toEqual([`${M}?b=${Math.floor(host.clock / (30 * 60_000))}`]);
+    expect(await storage.keys(`${NS}:product:`)).toEqual([dataKey('P1')]);
+    expect(await new LruCache(storage, 1, NS).index()).toEqual([dataKey('P1')]);
+  });
+
+  it('promotes an unindexed hit, counts duplicates once and leaves other namespaces alone', async () => {
+    const host = fakeHost();
+    const cache = new LruCache(host.storage, 3, NS);
+    const entry = { datasetVersion: 'v', storedAt: host.clock, body: null };
+    const other = productCacheKey('teststore', 'P1', cacheNamespace('https://other.example.test'));
+    for (const key of [dataKey('P1'), dataKey('P2'), dataKey('P3'), dataKey('P4'), other]) host.store.set(key, JSON.stringify(entry));
+    host.store.set(`${NS}:index`, JSON.stringify([other, dataKey('P4'), dataKey('P3'), dataKey('P3'), dataKey('gone')]));
+    expect(await cache.getProduct('teststore', 'P1')).toEqual(entry);
+    expect(await cache.index()).toEqual([dataKey('P3'), dataKey('P2'), dataKey('P1')]);
+    expect(host.store.has(dataKey('P4'))).toBe(false);
+    expect(host.store.has(dataKey('P3'))).toBe(true);
+    expect(host.store.has(other)).toBe(true);
+  });
+
   it('404 becomes a negative entry that is honoured until the dataset version changes', async () => {
     const host = fakeHost();
     host.routes.set(M, json(sampleManifest()));
