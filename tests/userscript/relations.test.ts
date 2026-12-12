@@ -91,6 +91,17 @@ describe('curated relation catalogue', () => {
 });
 
 describe('comparison eligibility', () => {
+  it.each(['current', 'other'] as const)('checks the 90-day limit against the newer observation (%s)', (side) => {
+    const f = comparisonFixture();
+    const limit = Date.parse(f.relation.pricePolicy!.verifiedAt) + 90 * 86_400_000;
+    f[side].observation.latestObservedAt = limit;
+    expect(comparisonEligibility(f.current, f.segment, f.entry).comparable).toBe(true);
+    f[side].observation.latestObservedAt = limit + 1;
+    expect(comparisonEligibility(f.current, f.segment, f.entry)).toMatchObject({
+      comparable: false, reason: '販売条件の確認期限を過ぎたため参考表示',
+    });
+  });
+
   it('binds reference prices to reviewed variants and never falls back after removal or SKU drift', () => {
     const f = comparisonFixture();
     const first = f.other.offers[0]!;
