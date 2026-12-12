@@ -55405,9 +55405,9 @@
   },
   {
     "id": "[\"akizuki\",\"107551\",\"sengoku\",\"5A8C-CJLH\"]",
-    "fingerprint": "a897cba843492f10bcb45f1ecfa0b76fdc09e2f9d6c2813f7d8f130602177923",
+    "fingerprint": "526b6521e704c97975df20040c2cdd794a21ddcd35d6698feb80f8861ee8088b",
     "decision": "same_product",
-    "evidence": "名前ベースの候補（共通語: TLP624）。秋月電子「フォトカプラー TLP624」（型番欄は TLP624(F)）とせんごく「フォトカプラ　TLP624」（東芝(TOSHIBA)）は、どちらも TLP624 のフォトカプラで、名前の型番は一致する。ただし秋月電子の型番欄は接尾辞 (F) 付きの TLP624(F) で、せんごく側は接尾辞の有無を記載しておらず、同じ品種・仕様かをフィールドから確定できない。秋月電子側はメーカーも記載なし。 初回判定（Claude Sonnet 5.5）は要確認。統合確認（Claude Opus 5.5）で同一商品に変更: TLP624は東芝固有の型番で、(F)は東芝の鉛フリー品を示す注文用の接尾辞。0.6.4でTC74HC00AP(F)とTC74HC00APを同一商品とした扱いに合わせる。",
+    "evidence": "名前ベースの候補（共通語: TLP624）。秋月電子「フォトカプラー TLP624」（型番欄は TLP624(F)）とせんごく「フォトカプラ　TLP624」（東芝(TOSHIBA)）は、どちらも TLP624 のフォトカプラで、名前の型番は一致する。ただし秋月電子の型番欄は接尾辞 (F) 付きの TLP624(F) で、せんごく側は接尾辞の有無を記載しておらず、同じ品種・仕様かをフィールドから確定できない。秋月電子側はメーカーも記載なし。 初回判定（Claude Sonnet 5.5）は要確認。統合確認（Claude Opus 5.5）で同一商品に変更: TLP624は東芝固有の型番で、(F)は東芝の鉛フリー品を示す注文用の接尾辞。0.6.4でTC74HC00AP(F)とTC74HC00APを同一商品とした扱いに合わせる。 2026-12-12にGPT-6 (Codex) が両店を再確認。せんごくの型番欄にもTLP624を確認し、両店とも東芝製1回路品のため前回の同一判定を維持。2回路のTLP624-2とは区別。",
     "differences": [
       "型番: 秋月電子「TLP624(F)」 ↔ せんごく「記載なし」",
       "メーカー: 秋月電子「記載なし」 ↔ せんごく「東芝(TOSHIBA)」"
@@ -55416,7 +55416,7 @@
       "税・送料・販売数量・付属品・書込サービス等の価格比較条件は未承認",
       "秋月電子側のメーカー欄が空で、メーカー名は型番からの確認に限られる"
     ],
-    "reviewedAt": "2026-11-02",
+    "reviewedAt": "2026-12-12",
     "reviewerModel": "Claude Opus 5.5"
   },
   {
@@ -87253,5 +87253,923 @@
     ],
     "reviewedAt": "2026-11-10",
     "reviewerModel": "Devin (SWE-2 Max)"
+  },
+  {
+    "id": "[\"akizuki\",\"109103\",\"sengoku\",\"3APV-8AKC\"]",
+    "fingerprint": "5df0a06dd9482f4b4be36ad1e1fa071bde4a4e8b8f0a48201e9273c9b6fe144b",
+    "decision": "same_product",
+    "evidence": "照合コード 70140。タミヤのプーリーセットS。セットのサイズ・品番が対応。秋月の製造元欄もタミヤ。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"akizuki\",\"131721\",\"sengoku\",\"3857-M55A\"]",
+    "fingerprint": "d8da8315700e676a4abbbad2c3e3b62b57df082fb06b9319ad1d5cb8603114cd",
+    "decision": "unresolved",
+    "evidence": "照合コード TC4021BP。東芝のシフトレジスター。秋月はTC4021BP(N,F)、せんごくはTC4021BPと記載。末尾の指定は片側で不明。",
+    "differences": [],
+    "missingEvidence": [
+      "せんごく品が(N,F)仕様に該当するか"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"akizuki\",\"132202\",\"sengoku\",\"EEHD-0HWA\"]",
+    "fingerprint": "12e8edd99f5c5a43fa2e04576529b97c0c0c633d85e91dfed9f76985fe3f6b05",
+    "decision": "same_product",
+    "evidence": "照合コード 5267-03A-X。Molex Mini-SPOXの基板用ポスト。2.5mmピッチ、3極、ストレートの5267シリーズ。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"akizuki\",\"132203\",\"sengoku\",\"EEHD-0HWD\"]",
+    "fingerprint": "028a06f230caac4b403cebf252e507bc53e52e05dd0c035b266cf9f5b4996423",
+    "decision": "same_product",
+    "evidence": "照合コード 5264-03。Molex Mini-SPOXの電線側ハウジング。2.5mmピッチ、3極の5264シリーズ。ポストとは別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"akizuki\",\"132379\",\"sengoku\",\"EEHD-57GX\"]",
+    "fingerprint": "a7d5ed621e13f9d3086d54bb7c74a8b759322c884c4c3adb019b9654028c5ac2",
+    "decision": "same_product",
+    "evidence": "照合コード RK73B1JTTD103J。KOAの1608サイズ10kΩチップ抵抗。抵抗値とメーカー品番が一致。秋月は5000個入リール。",
+    "differences": [
+      "販売単位: 秋月「5000個入リール」 ↔ せんごく「数量未確認」"
+    ],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"ksy\",\"475\",\"sengoku\",\"EEHD-5XFM\"]",
+    "fingerprint": "1e060b8183c062863c09d8d7cf3507b1865b9edbf22e5b252ae1026c708b1984",
+    "decision": "same_product",
+    "evidence": "照合コード RASCSSLGEARPC1。KSYのアルミ製Piカメラ用GEARケース。メーカーと製品用途が対応。KSYは保存時点の履歴のみ。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"m5stack\",\"h-8-channel-servo2-chain-stm32g031\",\"sengoku\",\"EEHD-6ZSB\"]",
+    "fingerprint": "136bc833e58193f89081ec3ad4f11547789db9910faa975d05c2763543ddd42b",
+    "decision": "same_product",
+    "evidence": "照合コード U223。M5Stackの8Servos2 Chain接続版。I2C版のU222と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50379700338945",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-8-channel-servo2-i2c-unit-stm32g031\",\"sengoku\",\"EEHD-6ZSA\"]",
+    "fingerprint": "b32ff7d570fbfe3b0aa35fb9e7430d662874b61402960d7897a8724aee19f12a",
+    "decision": "same_product",
+    "evidence": "照合コード U222。M5Stackの8Servos2 I2C接続版。Chain版のU223と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50379686215937",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-chain-microphone-gmi4015p\",\"sengoku\",\"EEHD-6ZS3\"]",
+    "fingerprint": "008455c05f91d6c04f8ef49f459bb002aebecd9d63c971dbfa7acbcb2b1aeddf",
+    "decision": "same_product",
+    "evidence": "照合コード U226。M5StackのChain接続用マイク。Chain MICとChain Microphoneの表記が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50638454587649",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-chain-switch-stm32g031\",\"sengoku\",\"EEHD-6ZS4\"]",
+    "fingerprint": "f81877b0b7ea13ace2db9887610eac23c8083e2b40f64d8357c8e8ff2d0853a1",
+    "decision": "same_product",
+    "evidence": "照合コード U227。M5StackのChain接続用スライドスイッチ。名称・入力方式が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50638451933441",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-display-1-14-inch-for-sticks3\",\"sengoku\",\"EEHD-6ZS8\"]",
+    "fingerprint": "2f9ccff5e19b57c9e8fc2b8caac2f83bfb794f86f132fa0faf744366499105d6",
+    "decision": "same_product",
+    "evidence": "照合コード A183。M5StackのStickS3向け1.14インチ表示モジュール。画面サイズと取付対象が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50342825427201",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-lora-module-13-2-sx1262\",\"sengoku\",\"EEHD-6ZSC\"]",
+    "fingerprint": "15998c043b273d41b947c6bed9f6f26335288e818536dd049791e80b4b728587",
+    "decision": "same_product",
+    "evidence": "照合コード M149。M5Stackの13.2シリーズLoRaモジュール。SX1262搭載でStamp用S014と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50305352204545",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5atom-joystick-with-m5atoms3r-v1-1\",\"sengoku\",\"EEHD-6ZG5\"]",
+    "fingerprint": "87b2d833cb0b9ac5472d65914beca9443a4700fe8b7c60f9698e8c10fcd8500d",
+    "decision": "same_product",
+    "evidence": "照合コード K137-V11。M5Atom Joystick v1.1のAtomS3R搭載版。旧版K137と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50379596726529",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5papermono-with-lora-nfc-800x480-3-97-eink-display\",\"sengoku\",\"EEHD-6ZRR\"]",
+    "fingerprint": "3468335fbff2621d66a7d48d6556fe2cc91672c8c0b936a4f477643ea2b1bb09",
+    "decision": "same_product",
+    "evidence": "照合コード C153。M5StackのPaperMono。ESP32-S3R8搭載の標準版。Lite版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50199717249281",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stack-corep4x-dev-kit-with-2-64-inch-display-esp32-p4\",\"sengoku\",\"EEHD-6ZWK\"]",
+    "fingerprint": "4ff2f3e0c5f41d99f3915c75089b8f3c350daebe2e182f8a4d0ccf7e9084afe6",
+    "decision": "same_product",
+    "evidence": "照合コード C157。M5Stack CoreP4X開発キット。ESP32-P4と2.64インチ表示器を搭載。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "51477973369089",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stack-faces-3-bottom-board\",\"sengoku\",\"EEHD-6ZCA\"]",
+    "fingerprint": "2a5d739d7c218f7b855860bb2303da1ef234ac34b3bc8e80fa740d9ed87a7b61",
+    "decision": "same_product",
+    "evidence": "照合コード A168。M5Stack Faces 3用のボトムベース。入力パネルを含むセットとは区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50271506301185",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stack-faces-calculator-panel-v3-0\",\"sengoku\",\"EEHD-6ZCE\"]",
+    "fingerprint": "4dc930ee64872edd45a2df05ba276dc23669f3be2b97e8a358f0100fa1f2b493",
+    "decision": "same_product",
+    "evidence": "照合コード A005-V3。M5Stack Faces向け電卓パネルv3.0。A005の旧版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50271427690753",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stack-faces-gamepad-panel-v3-0\",\"sengoku\",\"EEHD-6ZCD\"]",
+    "fingerprint": "950dcc18adb07845a80fc7e1491a22fc6393cf0bd38b24034e76203f979f39eb",
+    "decision": "same_product",
+    "evidence": "照合コード A004-V3。M5Stack Faces向けゲームパッドv3.0。A004の旧版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50271456559361",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stack-faces-keyboard-panel-v3-0\",\"sengoku\",\"EEHD-6ZCC\"]",
+    "fingerprint": "9192c7bb3f53b7cb43d216ceb402472f3597f7633202da5fa100db110d39b53e",
+    "decision": "same_product",
+    "evidence": "照合コード A003-V3。M5Stack Faces向けキーボードv3.0。A003の旧版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50271482806529",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stack-toughc5-iot-dev-kit-esp32-c5\",\"sengoku\",\"EEHD-6ZRX\"]",
+    "fingerprint": "f0c6793f67434aefe400e9b3498bc08fe28b6d1be263e7f5ac6c13662585dc6b",
+    "decision": "same_product",
+    "evidence": "照合コード K162。M5Stack ToughC5開発キット。ToughのC5版で一致。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50638458421505",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stamp-lora-module-sx1262\",\"sengoku\",\"EEHD-6ZRS\"]",
+    "fingerprint": "6d2cae1670945f642718a0617ca51ec436dfcf6a27352a11abb78009cd070089",
+    "decision": "same_product",
+    "evidence": "照合コード S014-I。M5Stamp LoRa SX1262のアンテナ付きI仕様。公式の無印・IF仕様と別のSKU。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50308212293889",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-m5stamp-lora-module-sx1262\",\"sengoku\",\"EEHD-6ZRW\"]",
+    "fingerprint": "862c75728c3fabf4647359f678f3fec2a25ee6867976db8b305fab5ce1aa2b06",
+    "decision": "same_product",
+    "evidence": "照合コード S014-IF。M5Stamp LoRa SX1262のアンテナ・FPC付きIF仕様。無印・I仕様と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50308212326657",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-stamp-addon-cam-gc0308-for-stamp-s3bat\",\"sengoku\",\"EEHD-6ZRY\"]",
+    "fingerprint": "a63801d98cde9c868c65c418abd180768b1bf9c07c37b26ae3a12bce47869193",
+    "decision": "same_product",
+    "evidence": "照合コード A178。M5Stamp S3BAT向けGC0308カメラ。OV3660版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50342857113857",
+      null
+    ]
+  },
+  {
+    "id": "[\"m5stack\",\"h-stamp-addon-cam-ov3660-for-stamp-s3bat\",\"sengoku\",\"EEHD-6ZRZ\"]",
+    "fingerprint": "b5b40cdca4588639af0e9dd63ab6a841e90a463458be200feb3ca91061c860ed",
+    "decision": "same_product",
+    "evidence": "照合コード A182。M5Stamp S3BAT向けOV3660カメラ。GC0308版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      "50342840631553",
+      null
+    ]
+  },
+  {
+    "id": "[\"sengoku\",\"EEHD-6SXW\",\"pimoroni\",\"h-thumb-joystick-knob-deluxe\"]",
+    "fingerprint": "f62e45e5d303c5ca080a47dc3a62bf2189ef3ea71024777d23a269871b2e35d9",
+    "decision": "same_product",
+    "evidence": "照合コード COM-17263。SparkFunのデラックス版サムジョイスティック用キャップ。対象は操作ノブのみ。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "40104841674835"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11368\",\"m5stack\",\"h-m5papermono-with-lora-nfc-800x480-3-97-eink-display\"]",
+    "fingerprint": "c76ae800da63fb5308bde1e8730700f9df1910b04629b264c6a3a8b7e7c535ec",
+    "decision": "same_product",
+    "evidence": "照合コード C153。M5StackのPaperMono。ESP32-S3R8搭載の標準版。Lite版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50199717249281"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11368\",\"sengoku\",\"EEHD-6ZRR\"]",
+    "fingerprint": "df0b8b6fba51374d067c277beca34c1f4fef66973697a797c9cdf2428752b700",
+    "decision": "same_product",
+    "evidence": "照合コード C153。M5StackのPaperMono。ESP32-S3R8搭載の標準版。Lite版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11413\",\"sengoku\",\"EEHD-6ZCA\"]",
+    "fingerprint": "e20c633b29b83b9377178dfe3459ad42533e446027eaa85e19fb20e6a62d5673",
+    "decision": "same_product",
+    "evidence": "照合コード A168。M5Stack Faces 3用のボトムベース。入力パネルを含むセットとは区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11414\",\"sengoku\",\"EEHD-6ZCC\"]",
+    "fingerprint": "3b237e0b49f319cb08f73343d9fd31fd0e03833eb2af78066e4eb02aabc091b2",
+    "decision": "same_product",
+    "evidence": "照合コード A003-V3。M5Stack Faces向けキーボードv3.0。A003の旧版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11415\",\"sengoku\",\"EEHD-6ZCD\"]",
+    "fingerprint": "c8e2c466ab6400e5fbd1833a3653ac461450d401ad89d24f052b23a3cb672aa3",
+    "decision": "same_product",
+    "evidence": "照合コード A004-V3。M5Stack Faces向けゲームパッドv3.0。A004の旧版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11416\",\"sengoku\",\"EEHD-6ZCE\"]",
+    "fingerprint": "fd8f256e67f8424ed3ddf893155b844d2812430f62d02bf123ae1e91104229da",
+    "decision": "same_product",
+    "evidence": "照合コード A005-V3。M5Stack Faces向け電卓パネルv3.0。A005の旧版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11472\",\"m5stack\",\"h-m5stamp-lora-module-sx1262\"]",
+    "fingerprint": "ec7c44bd9e811467ad8651b3ef9aca536c8da978df8dcd1be1fd81a1248ed80d",
+    "decision": "same_product",
+    "evidence": "照合コード S014-I。M5Stamp LoRa SX1262のアンテナ付きI仕様。公式の無印・IF仕様と別のSKU。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50308212293889"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11472\",\"sengoku\",\"EEHD-6ZRS\"]",
+    "fingerprint": "7a910df8abe3779c29fc46a7a35998f119588aa2c10468fff6b7ff3706d9c172",
+    "decision": "same_product",
+    "evidence": "照合コード S014-I。M5Stamp LoRa SX1262のアンテナ付きI仕様。公式の無印・IF仕様と別のSKU。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11473\",\"m5stack\",\"h-m5stamp-lora-module-sx1262\"]",
+    "fingerprint": "50bd951043d651cf810d66ad56b20511a5609ff641860df951b1dd9a4cf2ebf3",
+    "decision": "same_product",
+    "evidence": "照合コード S014-IF。M5Stamp LoRa SX1262のアンテナ・FPC付きIF仕様。無印・I仕様と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50308212326657"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11473\",\"sengoku\",\"EEHD-6ZRW\"]",
+    "fingerprint": "a836468c3d023bd9b6339a3f571ff06c0eb9ba648b7d02539badc74ba4caf0d2",
+    "decision": "same_product",
+    "evidence": "照合コード S014-IF。M5Stamp LoRa SX1262のアンテナ・FPC付きIF仕様。無印・I仕様と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11474\",\"m5stack\",\"h-lora-module-13-2-sx1262\"]",
+    "fingerprint": "b19828b3dd82d36b588f3954302f1c39cd7a3144346c819c8cf6017d98c2fb36",
+    "decision": "same_product",
+    "evidence": "照合コード M149。M5Stackの13.2シリーズLoRaモジュール。SX1262搭載でStamp用S014と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50305352204545"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11474\",\"sengoku\",\"EEHD-6ZSC\"]",
+    "fingerprint": "442f7de090bf16640e5db644c13f36927b16407d15e34a7b78c92b146797a19d",
+    "decision": "same_product",
+    "evidence": "照合コード M149。M5Stackの13.2シリーズLoRaモジュール。SX1262搭載でStamp用S014と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11475\",\"m5stack\",\"h-stamp-addon-cam-gc0308-for-stamp-s3bat\"]",
+    "fingerprint": "b37768a205e184af3c46d97101a85b40371f68b74fbf1d9841bbe89bd1c523db",
+    "decision": "same_product",
+    "evidence": "照合コード A178。M5Stamp S3BAT向けGC0308カメラ。OV3660版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50342857113857"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11475\",\"sengoku\",\"EEHD-6ZRY\"]",
+    "fingerprint": "a1dd34475a3a55beece0d98e5c8b87f720cfd7fd9179b0b63c0b7fb1c4e7f0e4",
+    "decision": "same_product",
+    "evidence": "照合コード A178。M5Stamp S3BAT向けGC0308カメラ。OV3660版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11476\",\"m5stack\",\"h-stamp-addon-cam-ov3660-for-stamp-s3bat\"]",
+    "fingerprint": "d3670d1d8f7e0269ba12ccbbc503d7a3dd35e305b37101c25cd195cc286f0eb7",
+    "decision": "same_product",
+    "evidence": "照合コード A182。M5Stamp S3BAT向けOV3660カメラ。GC0308版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50342840631553"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11476\",\"sengoku\",\"EEHD-6ZRZ\"]",
+    "fingerprint": "508142295ea3ae0af189e51ffee5bf01ebbf9861bc51f566d0ac1b945cdbe113",
+    "decision": "same_product",
+    "evidence": "照合コード A182。M5Stamp S3BAT向けOV3660カメラ。GC0308版と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11477\",\"m5stack\",\"h-display-1-14-inch-for-sticks3\"]",
+    "fingerprint": "6584f273ea77a6a96364cb58b5a7d52e7bac4a1bfa40235c7c7d88b34798b85c",
+    "decision": "same_product",
+    "evidence": "照合コード A183。M5StackのStickS3向け1.14インチ表示モジュール。画面サイズと取付対象が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50342825427201"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11477\",\"sengoku\",\"EEHD-6ZS8\"]",
+    "fingerprint": "58ddb00701b98382b8281e9992885fe0c9fb8fb088c62fa265e65ac3d6560c48",
+    "decision": "same_product",
+    "evidence": "照合コード A183。M5StackのStickS3向け1.14インチ表示モジュール。画面サイズと取付対象が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11479\",\"sengoku\",\"EEHD-6ZG5\"]",
+    "fingerprint": "1507b6a0ca714fdc52839f6192db6919f6ef082ad783ee329e31a52943f7b37b",
+    "decision": "same_product",
+    "evidence": "照合コード K137-V11。M5Atom Joystick v1.1のAtomS3R搭載版。旧版K137と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11480\",\"m5stack\",\"h-8-channel-servo2-i2c-unit-stm32g031\"]",
+    "fingerprint": "1c5361d3afb6840e4f80d31c59dd181ced298765e78ffb25d09c0695df88f247",
+    "decision": "same_product",
+    "evidence": "照合コード U222。M5Stackの8Servos2 I2C接続版。Chain版のU223と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50379686215937"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11480\",\"sengoku\",\"EEHD-6ZSA\"]",
+    "fingerprint": "27c26e4763751e5f9fd6a50d8fd7331eaf9ec3630381c3ccc817e0bb1241c828",
+    "decision": "same_product",
+    "evidence": "照合コード U222。M5Stackの8Servos2 I2C接続版。Chain版のU223と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11481\",\"m5stack\",\"h-8-channel-servo2-chain-stm32g031\"]",
+    "fingerprint": "ba70900109ea8d99eedeee8025d397da74684516e1877a96300a7cf651f12769",
+    "decision": "same_product",
+    "evidence": "照合コード U223。M5Stackの8Servos2 Chain接続版。I2C版のU222と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50379700338945"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11481\",\"sengoku\",\"EEHD-6ZSB\"]",
+    "fingerprint": "601c0dc0cca74c9745be3039b24456a22f30ad439bfc07903db325b403a75368",
+    "decision": "same_product",
+    "evidence": "照合コード U223。M5Stackの8Servos2 Chain接続版。I2C版のU222と区別。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11482\",\"m5stack\",\"h-m5stack-toughc5-iot-dev-kit-esp32-c5\"]",
+    "fingerprint": "44afaab2eeed0c4a3481ca89b7714643aea2831f43270821d858454a88f2f85a",
+    "decision": "same_product",
+    "evidence": "照合コード K162。M5Stack ToughC5開発キット。ToughのC5版で一致。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50638458421505"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11482\",\"sengoku\",\"EEHD-6ZRX\"]",
+    "fingerprint": "47141b451cd0ca3f770f3d138864fcb49bcea66aa8e759e9417720b427d2b9cf",
+    "decision": "same_product",
+    "evidence": "照合コード K162。M5Stack ToughC5開発キット。ToughのC5版で一致。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11483\",\"m5stack\",\"h-chain-microphone-gmi4015p\"]",
+    "fingerprint": "8e5dd9870bde744cabb54a6a0ec270bc96a56f8aa08372e353e6eedb6d0f3af0",
+    "decision": "same_product",
+    "evidence": "照合コード U226。M5StackのChain接続用マイク。Chain MICとChain Microphoneの表記が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50638454587649"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11483\",\"sengoku\",\"EEHD-6ZS3\"]",
+    "fingerprint": "18bca4fc86aa33edf4da9d61a5a0793fd0341a62cc8cdec4f53bb22b7c7e7ca1",
+    "decision": "same_product",
+    "evidence": "照合コード U226。M5StackのChain接続用マイク。Chain MICとChain Microphoneの表記が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11484\",\"m5stack\",\"h-chain-switch-stm32g031\"]",
+    "fingerprint": "e7554f99b3e15d9c303def8980e0424eaf921c1e9a80a5e67b8db945009d7b88",
+    "decision": "same_product",
+    "evidence": "照合コード U227。M5StackのChain接続用スライドスイッチ。名称・入力方式が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "50638451933441"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11484\",\"sengoku\",\"EEHD-6ZS4\"]",
+    "fingerprint": "b0426f811af5202f97f9b22039b02152a0e59a232970430e6d64b72b7a7bc162",
+    "decision": "same_product",
+    "evidence": "照合コード U227。M5StackのChain接続用スライドスイッチ。名称・入力方式が対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11488\",\"sengoku\",\"EEHD-6FDU\"]",
+    "fingerprint": "a6d7613f3693031ca1c2d35c9fdf4ee4d72a6c8b48bdb6f753ad15047ea36923",
+    "decision": "same_product",
+    "evidence": "照合コード 27806。WaveshareのDDSMシリーズ用ドライバーボード。ESP32搭載でメーカー製品番号も対応。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"11545\",\"m5stack\",\"h-m5stack-corep4x-dev-kit-with-2-64-inch-display-esp32-p4\"]",
+    "fingerprint": "51f8c3081347c4c686d4dd42994b71fd4ea6fe4c828ac1eae91c65a5133770f5",
+    "decision": "same_product",
+    "evidence": "照合コード C157。M5Stack CoreP4X開発キット。ESP32-P4と2.64インチ表示器を搭載。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "51477973369089"
+    ]
+  },
+  {
+    "id": "[\"switch-science\",\"11545\",\"sengoku\",\"EEHD-6ZWK\"]",
+    "fingerprint": "be371f6945cbeaa5fadbba2e5835c39df72b0ea3e22582ae15b112fb8d03e3fa",
+    "decision": "same_product",
+    "evidence": "照合コード C157。M5Stack CoreP4X開発キット。ESP32-P4と2.64インチ表示器を搭載。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"8535\",\"sengoku\",\"EEHD-54RK\"]",
+    "fingerprint": "b5192b65a324b79a58a5d14cae1ef654a688b08615f1b3c45608996378384d40",
+    "decision": "same_product",
+    "evidence": "照合コード 101020031。Seeed StudioのGroveピエゾ振動センサー。検出方式と製品番号が一致。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"switch-science\",\"9987\",\"sengoku\",\"EEHD-6SXW\"]",
+    "fingerprint": "460971275583614f33f047983fe452103717d40553bb05a3e238bd7f5e544f63",
+    "decision": "same_product",
+    "evidence": "照合コード COM-17263。SparkFunのデラックス版サムジョイスティック用キャップ。対象は操作ノブのみ。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "a131439-s10250",
+    "fingerprint": "7be69989c66851d819c0ed2799f62a3ddb26586d7980163ca5dde6edbd3b40ec",
+    "decision": "same_product",
+    "evidence": "照合コード SC1511。Raspberry PiのRP2354A本体で型番とA版が対応。秋月は1個、SSは500個巻リール。",
+    "differences": [
+      "販売単位: 秋月「1個」 ↔ SS「500個リール」"
+    ],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "a131441-s10253",
+    "fingerprint": "7c1b9ef2f05c3cffc9c49f36f2fbafd9ba16a5e7709364b15a9a0cbb22607985",
+    "decision": "same_product",
+    "evidence": "照合コード SC1512。Raspberry PiのRP2354B本体で型番とB版が対応。秋月は1個、SSは500個巻リール。",
+    "differences": [
+      "販売単位: 秋月「1個」 ↔ SS「500個リール」"
+    ],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "a132317-s11435",
+    "fingerprint": "e02d519d17d51e0494c216f8f1efee8f23ad7c3e5cd46ac248f7ae3807377113",
+    "decision": "same_product",
+    "evidence": "照合コード SC2366。Raspberry Pi Smart Display Module。名称とメーカーコードが一致。",
+    "differences": [],
+    "missingEvidence": [
+      "店舗別の販売条件・数量・同梱品は価格比較未承認"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "a132375-s11364",
+    "fingerprint": "a4787653330f746ac2ce0c3454594af5a32acb08ab3673fb5215ff5ae9547abc",
+    "decision": "unresolved",
+    "evidence": "照合コード 100019336。両店とも組立済みreBot Arm B601-RSで電源・クランプ別。秋月のアクチュエーターはDAMIAO、SSはRobStrideと記載が食い違う。",
+    "differences": [],
+    "missingEvidence": [
+      "アクチュエーターのメーカーと構成の確定"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "id": "[\"akizuki\",\"116939\",\"pimoroni\",\"h-maker-pi-rp2040\"]",
+    "fingerprint": "737d6c4e89a9cef9c5e4b4bbf789db5bdb6575e5bd3c2c38e6782b7976b19fcf",
+    "decision": "same_product",
+    "evidence": "秋月の製造元はCytron。Maker Pi RP2040はロボット制御ボードで、秋月の追記型番Maker-Pi-RP2040と他店のメーカー品番MAKER-PI-RP2040は大文字小文字だけが異なる。",
+    "differences": [],
+    "missingEvidence": [
+      "販売数量・同梱品・税区分などの価格比較条件"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)",
+    "offerIds": [
+      null,
+      "40438363291731"
+    ]
+  },
+  {
+    "id": "a116939-s7285",
+    "fingerprint": "009a68a8266000adc0e33f30d24aa5303503544edba8ba68aa65f6378fc210f0",
+    "decision": "same_product",
+    "evidence": "秋月の製造元はCytron。Maker Pi RP2040はロボット制御ボードで、秋月の追記型番Maker-Pi-RP2040と他店のメーカー品番MAKER-PI-RP2040は大文字小文字だけが異なる。",
+    "differences": [],
+    "missingEvidence": [
+      "販売数量・同梱品・税区分などの価格比較条件"
+    ],
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
   }
 ]

@@ -5,7 +5,10 @@
       "file": "akizuki-all-products-2026-09-06T09-54-15-068Z.json",
       "sha256": "a3fded0d97471635e51d64139b7a5580ff842a5d1c86a9eeed9a9c7165d620ba",
       "observedAt": "2026-09-06T09:54:15.029Z",
-      "count": 8677
+      "count": 8677,
+      "retired": [
+        "akizuki/116939"
+      ]
     },
     {
       "storeId": "switch-science",
@@ -69,7 +72,10 @@
       "file": "sengoku-2026-10-30T04-22-21-879Z.json.gz",
       "sha256": "850717e5c63f18e62c98b232a2ffc7fb17ad5815c3f8daa044c4cee3f722989a",
       "observedAt": "2026-10-30T04:22:21.879Z",
-      "count": 19706
+      "count": 19706,
+      "retired": [
+        "sengoku/5A8C-CJLH"
+      ]
     },
     {
       "storeId": "akizuki",
@@ -117,15 +123,65 @@
       "sha256": "b1cab290e508b09da24e505e726860827ef35e35ce6649306664826dd5a9923d",
       "observedAt": "2026-11-09T02:03:01.206Z",
       "count": 2854
+    },
+    {
+      "storeId": "akizuki",
+      "file": "akizuki-2026-12-12T10-56-09-213Z.json.gz",
+      "sha256": "c11c7b9abd05d4d85d9fdf4bc80b9cd6aa2e01fcc1f4d44b1a54138eb9cb807d",
+      "observedAt": "2026-12-12T10:56:09.213Z",
+      "count": 56,
+      "supplement": {
+        "snapshotCount": 12857
+      }
+    },
+    {
+      "storeId": "switch-science",
+      "file": "switch-science-2026-12-12T11-05-49-380Z.json.gz",
+      "sha256": "9a63b02b5fc09101ea0b766ccb26e2f91d5bc32d83f5fc313d0f2c0f1e6dcecb",
+      "observedAt": "2026-12-12T11:05:49.380Z",
+      "count": 74,
+      "supplement": {
+        "snapshotCount": 10576
+      }
+    },
+    {
+      "storeId": "m5stack",
+      "file": "m5stack-2026-12-12T10-42-44-000Z.json.gz",
+      "sha256": "6d29f21fce291bc9260f94e2e275c945a61773eed58f3bf1ed97b93dcef64528",
+      "observedAt": "2026-12-12T10:42:44.000Z",
+      "count": 12,
+      "supplement": {
+        "snapshotCount": 694
+      }
+    },
+    {
+      "storeId": "sengoku",
+      "file": "sengoku-2026-12-12T10-49-57-292Z.json.gz",
+      "sha256": "f4cf282e85e711ea25bbbaaa003e65df0509533173ef153a04065218b9369f05",
+      "observedAt": "2026-12-12T10:49:57.292Z",
+      "count": 180,
+      "supplement": {
+        "snapshotCount": 19794
+      }
+    },
+    {
+      "storeId": "pimoroni",
+      "file": "pimoroni-2026-12-12T10-27-49-536Z.json.gz",
+      "sha256": "58408a9923184ca3ef68e2cbd0d9cdc07b279d0a4bedd162ee5f94cc30848383",
+      "observedAt": "2026-12-12T10:27:49.536Z",
+      "count": 14,
+      "supplement": {
+        "snapshotCount": 2868
+      }
     }
   ],
-  "candidateCount": 6010,
-  "reviewedCount": 6010,
+  "candidateCount": 6075,
+  "reviewedCount": 6075,
   "byStorePair": {
     "akizuki/switch-science": {
-      "candidates": 488,
-      "verified": 430,
-      "unresolved": 35,
+      "candidates": 493,
+      "verified": 434,
+      "unresolved": 36,
       "pending": 0
     },
     "akizuki/m5stack": {
@@ -141,20 +197,20 @@
       "pending": 0
     },
     "akizuki/sengoku": {
-      "candidates": 1018,
-      "verified": 890,
-      "unresolved": 76,
+      "candidates": 1023,
+      "verified": 894,
+      "unresolved": 77,
       "pending": 0
     },
     "akizuki/pimoroni": {
-      "candidates": 184,
-      "verified": 178,
+      "candidates": 185,
+      "verified": 179,
       "unresolved": 5,
       "pending": 0
     },
     "switch-science/m5stack": {
-      "candidates": 547,
-      "verified": 541,
+      "candidates": 560,
+      "verified": 554,
       "unresolved": 4,
       "pending": 0
     },
@@ -165,8 +221,8 @@
       "pending": 0
     },
     "switch-science/sengoku": {
-      "candidates": 1249,
-      "verified": 1191,
+      "candidates": 1270,
+      "verified": 1212,
       "unresolved": 11,
       "pending": 0
     },
@@ -183,8 +239,8 @@
       "pending": 0
     },
     "m5stack/sengoku": {
-      "candidates": 397,
-      "verified": 394,
+      "candidates": 415,
+      "verified": 412,
       "unresolved": 1,
       "pending": 0
     },
@@ -195,8 +251,8 @@
       "pending": 0
     },
     "ksy/sengoku": {
-      "candidates": 161,
-      "verified": 157,
+      "candidates": 162,
+      "verified": 158,
       "unresolved": 4,
       "pending": 0
     },
@@ -207,8 +263,8 @@
       "pending": 0
     },
     "sengoku/pimoroni": {
-      "candidates": 327,
-      "verified": 322,
+      "candidates": 328,
+      "verified": 323,
       "unresolved": 3,
       "pending": 0
     }
@@ -217,14 +273,14 @@
   "nameProposals": [],
   "similarProposals": [],
   "dismissedLeads": {
-    "different": 69,
+    "different": 71,
     "identity": 0
   },
   "legacyCount": 80,
-  "relations": 7475,
-  "sameVerified": 5716,
-  "similarVerified": 1581,
-  "unresolved": 170,
+  "relations": 7555,
+  "sameVerified": 5779,
+  "similarVerified": 1596,
+  "unresolved": 172,
   "pricePolicies": 2,
   "familyCounts": {
     "pico": 336,
@@ -334,7 +390,7 @@
     "stem-k132": 14,
     "stem-k130": 4,
     "stem-m013": 4,
-    "stem-k147": 6,
+    "stem-k147": 10,
     "stem-mbt0050": 1,
     "stem-mbt0046": 1,
     "stem-s007": 6,
@@ -345,10 +401,10 @@
     "stem-s015": 6,
     "stem-k138": 6,
     "stem-s017": 6,
-    "stem-a003": 2,
-    "stem-a004": 2,
-    "stem-a005": 1,
-    "stem-k137": 4,
+    "stem-a003": 4,
+    "stem-a004": 4,
+    "stem-a005": 2,
+    "stem-k137": 6,
     "stem-k006": 7,
     "stem-k011": 4,
     "stem-a011": 2,
@@ -393,7 +449,10 @@
     "stem-d2f-01": 4,
     "stem-k059": 1,
     "stem-m031-c": 2,
-    "stem-kitronik-5610": 1
+    "stem-kitronik-5610": 1,
+    "stem-c153": 2,
+    "stem-sen0638": 1,
+    "stem-tlp624": 1
   },
   "byBrand": {
     "8086": {
@@ -411,8 +470,8 @@
       "unresolved": 10,
       "rejected": 28,
       "pending": 0,
-      "sourceListings": 15838,
-      "unmatchedListings": 14355
+      "sourceListings": 15907,
+      "unmatchedListings": 14414
     },
     "3CX": {
       "candidates": 0,
@@ -492,8 +551,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 63,
-      "unmatchedListings": 63
+      "sourceListings": 64,
+      "unmatchedListings": 64
     },
     "ALIENTEK": {
       "candidates": 8,
@@ -564,8 +623,8 @@
       "unresolved": 5,
       "rejected": 10,
       "pending": 0,
-      "sourceListings": 1542,
-      "unmatchedListings": 680
+      "sourceListings": 1546,
+      "unmatchedListings": 684
     },
     "Adapter Technology": {
       "candidates": 3,
@@ -720,6 +779,15 @@
       "sourceListings": 1,
       "unmatchedListings": 1
     },
+    "Atelei Engineering": {
+      "candidates": 0,
+      "accepted": 0,
+      "unresolved": 0,
+      "rejected": 0,
+      "pending": 0,
+      "sourceListings": 1,
+      "unmatchedListings": 1
+    },
     "BBC": {
       "candidates": 0,
       "accepted": 0,
@@ -800,6 +868,15 @@
       "pending": 0,
       "sourceListings": 3,
       "unmatchedListings": 0
+    },
+    "Bold North Audio": {
+      "candidates": 0,
+      "accepted": 0,
+      "unresolved": 0,
+      "rejected": 0,
+      "pending": 0,
+      "sourceListings": 1,
+      "unmatchedListings": 1
     },
     "Boldport": {
       "candidates": 0,
@@ -991,8 +1068,8 @@
       "unmatchedListings": 4
     },
     "Cytron": {
-      "candidates": 5,
-      "accepted": 4,
+      "candidates": 7,
+      "accepted": 6,
       "unresolved": 1,
       "rejected": 0,
       "pending": 0,
@@ -1023,8 +1100,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 11,
-      "unmatchedListings": 5
+      "sourceListings": 12,
+      "unmatchedListings": 6
     },
     "DFROBOT": {
       "candidates": 12,
@@ -1041,8 +1118,8 @@
       "unresolved": 6,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 392,
-      "unmatchedListings": 312
+      "sourceListings": 394,
+      "unmatchedListings": 314
     },
     "DUMANG": {
       "candidates": 0,
@@ -1428,8 +1505,8 @@
       "unresolved": 0,
       "rejected": 1,
       "pending": 0,
-      "sourceListings": 281,
-      "unmatchedListings": 268
+      "sourceListings": 286,
+      "unmatchedListings": 273
     },
     "Gift Card": {
       "candidates": 0,
@@ -1500,8 +1577,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 198,
-      "unmatchedListings": 198
+      "sourceListings": 203,
+      "unmatchedListings": 203
     },
     "HiLetgo E-commerce Co. Ltd": {
       "candidates": 0,
@@ -1554,8 +1631,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 5,
-      "unmatchedListings": 5
+      "sourceListings": 6,
+      "unmatchedListings": 6
     },
     "Hosa": {
       "candidates": 0,
@@ -1601,6 +1678,15 @@
       "pending": 0,
       "sourceListings": 59,
       "unmatchedListings": 59
+    },
+    "Ibanez": {
+      "candidates": 0,
+      "accepted": 0,
+      "unresolved": 0,
+      "rejected": 0,
+      "pending": 0,
+      "sourceListings": 4,
+      "unmatchedListings": 4
     },
     "Identiv": {
       "candidates": 0,
@@ -1756,8 +1842,8 @@
       "unmatchedListings": 12
     },
     "KOA": {
-      "candidates": 14,
-      "accepted": 14,
+      "candidates": 15,
+      "accepted": 15,
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
@@ -1765,13 +1851,13 @@
       "unmatchedListings": 646
     },
     "KSY": {
-      "candidates": 15,
-      "accepted": 15,
+      "candidates": 16,
+      "accepted": 16,
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 109,
-      "unmatchedListings": 78
+      "sourceListings": 110,
+      "unmatchedListings": 77
     },
     "KSY 他": {
       "candidates": 0,
@@ -1851,8 +1937,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 24,
-      "unmatchedListings": 24
+      "sourceListings": 25,
+      "unmatchedListings": 25
     },
     "LITE-ON": {
       "candidates": 0,
@@ -1945,21 +2031,21 @@
       "unmatchedListings": 29
     },
     "M5STACK": {
-      "candidates": 838,
-      "accepted": 833,
+      "candidates": 874,
+      "accepted": 869,
       "unresolved": 2,
       "rejected": 3,
       "pending": 0,
-      "sourceListings": 420,
+      "sourceListings": 438,
       "unmatchedListings": 0
     },
     "M5Stack": {
-      "candidates": 800,
-      "accepted": 791,
+      "candidates": 813,
+      "accepted": 804,
       "unresolved": 7,
       "rejected": 2,
       "pending": 0,
-      "sourceListings": 1314,
+      "sourceListings": 1339,
       "unmatchedListings": 144
     },
     "MAD Components": {
@@ -2152,13 +2238,13 @@
       "unmatchedListings": 3
     },
     "Molex (モレックス)": {
-      "candidates": 0,
-      "accepted": 0,
+      "candidates": 2,
+      "accepted": 2,
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
       "sourceListings": 83,
-      "unmatchedListings": 83
+      "unmatchedListings": 81
     },
     "Monk Makes": {
       "candidates": 0,
@@ -2193,8 +2279,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 2,
-      "unmatchedListings": 2
+      "sourceListings": 12,
+      "unmatchedListings": 12
     },
     "NISSEI": {
       "candidates": 0,
@@ -2355,8 +2441,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 16,
-      "unmatchedListings": 16
+      "sourceListings": 18,
+      "unmatchedListings": 18
     },
     "OnSemi": {
       "candidates": 0,
@@ -2499,8 +2585,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 71,
-      "unmatchedListings": 69
+      "sourceListings": 72,
+      "unmatchedListings": 70
     },
     "Peak": {
       "candidates": 0,
@@ -2580,8 +2666,8 @@
       "unresolved": 5,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 579,
-      "unmatchedListings": 176
+      "sourceListings": 584,
+      "unmatchedListings": 181
     },
     "Pokit": {
       "candidates": 0,
@@ -2598,8 +2684,8 @@
       "unresolved": 1,
       "rejected": 4,
       "pending": 0,
-      "sourceListings": 502,
-      "unmatchedListings": 363
+      "sourceListings": 504,
+      "unmatchedListings": 365
     },
     "Power Film": {
       "candidates": 0,
@@ -2746,12 +2832,12 @@
       "unmatchedListings": 5
     },
     "Raspberry Pi Trading": {
-      "candidates": 75,
-      "accepted": 71,
+      "candidates": 78,
+      "accepted": 74,
       "unresolved": 4,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 126,
+      "sourceListings": 129,
       "unmatchedListings": 12
     },
     "Raytac": {
@@ -2780,6 +2866,15 @@
       "pending": 0,
       "sourceListings": 1,
       "unmatchedListings": 1
+    },
+    "SEETRONIC": {
+      "candidates": 0,
+      "accepted": 0,
+      "unresolved": 0,
+      "rejected": 0,
+      "pending": 0,
+      "sourceListings": 20,
+      "unmatchedListings": 20
     },
     "SEMITEC (石塚電子)": {
       "candidates": 23,
@@ -2877,8 +2972,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 99,
-      "unmatchedListings": 99
+      "sourceListings": 135,
+      "unmatchedListings": 135
     },
     "SanDisk": {
       "candidates": 0,
@@ -2899,21 +2994,21 @@
       "unmatchedListings": 11
     },
     "Seeed": {
-      "candidates": 110,
+      "candidates": 111,
       "accepted": 101,
-      "unresolved": 9,
+      "unresolved": 10,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 466,
-      "unmatchedListings": 279
+      "sourceListings": 475,
+      "unmatchedListings": 286
     },
     "Seeed Studio": {
-      "candidates": 219,
-      "accepted": 212,
+      "candidates": 220,
+      "accepted": 213,
       "unresolved": 7,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 182,
+      "sourceListings": 183,
       "unmatchedListings": 51
     },
     "SiFive": {
@@ -2971,17 +3066,17 @@
       "unmatchedListings": 55
     },
     "SparkFun": {
-      "candidates": 185,
-      "accepted": 179,
+      "candidates": 186,
+      "accepted": 180,
       "unresolved": 2,
       "rejected": 4,
       "pending": 0,
-      "sourceListings": 1023,
+      "sourceListings": 1024,
       "unmatchedListings": 513
     },
     "Sparkfun": {
-      "candidates": 281,
-      "accepted": 278,
+      "candidates": 282,
+      "accepted": 279,
       "unresolved": 2,
       "rejected": 1,
       "pending": 0,
@@ -3276,6 +3371,15 @@
       "sourceListings": 1,
       "unmatchedListings": 1
     },
+    "UNA": {
+      "candidates": 0,
+      "accepted": 0,
+      "unresolved": 0,
+      "rejected": 0,
+      "pending": 0,
+      "sourceListings": 1,
+      "unmatchedListings": 1
+    },
     "UNICON (ユニコン)": {
       "candidates": 0,
       "accepted": 0,
@@ -3327,8 +3431,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 25,
-      "unmatchedListings": 25
+      "sourceListings": 26,
+      "unmatchedListings": 26
     },
     "UnitedAu-Vi (ULTIMAX)": {
       "candidates": 0,
@@ -3439,13 +3543,13 @@
       "unmatchedListings": 20
     },
     "Waveshare": {
-      "candidates": 102,
-      "accepted": 97,
+      "candidates": 103,
+      "accepted": 98,
       "unresolved": 0,
       "rejected": 5,
       "pending": 0,
-      "sourceListings": 549,
-      "unmatchedListings": 361
+      "sourceListings": 561,
+      "unmatchedListings": 371
     },
     "Wiley": {
       "candidates": 0,
@@ -3543,8 +3647,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 79,
-      "unmatchedListings": 79
+      "sourceListings": 90,
+      "unmatchedListings": 90
     },
     "cheero": {
       "candidates": 0,
@@ -3660,8 +3764,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 18,
-      "unmatchedListings": 18
+      "sourceListings": 23,
+      "unmatchedListings": 23
     },
     "obniz": {
       "candidates": 2,
@@ -4047,8 +4151,8 @@
       "unresolved": 2,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 476,
-      "unmatchedListings": 463
+      "sourceListings": 478,
+      "unmatchedListings": 465
     },
     "サンミューロン": {
       "candidates": 0,
@@ -4101,8 +4205,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 119,
-      "unmatchedListings": 117
+      "sourceListings": 120,
+      "unmatchedListings": 118
     },
     "スイッチクラフト": {
       "candidates": 0,
@@ -4119,8 +4223,8 @@
       "unresolved": 10,
       "rejected": 7,
       "pending": 0,
-      "sourceListings": 5691,
-      "unmatchedListings": 5368
+      "sourceListings": 5717,
+      "unmatchedListings": 5394
     },
     "スタジオミュウ": {
       "candidates": 0,
@@ -4173,8 +4277,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 323,
-      "unmatchedListings": 323
+      "sourceListings": 335,
+      "unmatchedListings": 335
     },
     "センシアテクノロジー": {
       "candidates": 0,
@@ -4258,13 +4362,13 @@
       "unmatchedListings": 3
     },
     "タミヤ": {
-      "candidates": 15,
-      "accepted": 15,
+      "candidates": 16,
+      "accepted": 16,
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 152,
-      "unmatchedListings": 137
+      "sourceListings": 156,
+      "unmatchedListings": 140
     },
     "ダイセン電子工業": {
       "candidates": 0,
@@ -4389,8 +4493,8 @@
       "unresolved": 3,
       "rejected": 2,
       "pending": 0,
-      "sourceListings": 113,
-      "unmatchedListings": 110
+      "sourceListings": 117,
+      "unmatchedListings": 114
     },
     "バーブラウン": {
       "candidates": 0,
@@ -4974,8 +5078,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 35,
-      "unmatchedListings": 35
+      "sourceListings": 55,
+      "unmatchedListings": 55
     },
     "品川商工": {
       "candidates": 0,
@@ -5073,8 +5177,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 22,
-      "unmatchedListings": 22
+      "sourceListings": 26,
+      "unmatchedListings": 26
     },
     "岩通マニュファクチャリング": {
       "candidates": 2,
@@ -5109,8 +5213,8 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 106,
-      "unmatchedListings": 106
+      "sourceListings": 107,
+      "unmatchedListings": 107
     },
     "技術評論社": {
       "candidates": 0,
@@ -5289,17 +5393,17 @@
       "unresolved": 0,
       "rejected": 0,
       "pending": 0,
-      "sourceListings": 273,
-      "unmatchedListings": 273
+      "sourceListings": 274,
+      "unmatchedListings": 274
     },
     "東芝(TOSHIBA)": {
-      "candidates": 100,
+      "candidates": 101,
       "accepted": 87,
-      "unresolved": 8,
+      "unresolved": 9,
       "rejected": 5,
       "pending": 0,
       "sourceListings": 282,
-      "unmatchedListings": 188
+      "unmatchedListings": 187
     },
     "松久": {
       "candidates": 0,
@@ -5438,12 +5542,12 @@
     }
   },
   "unmatchedByStore": {
-    "akizuki": 11501,
-    "switch-science": 8141,
+    "akizuki": 11546,
+    "switch-science": 8196,
     "m5stack": 137,
-    "ksy": 442,
-    "sengoku": 17639,
-    "pimoroni": 1820
+    "ksy": 441,
+    "sengoku": 17792,
+    "pimoroni": 1834
   },
   "limitations": [
     "All pairs of the pinned saved catalogues and their supplements are searched; listings added after the latest supplement and missing catalogue entries are not covered. Pinned rows keep their reviewed evidence unless a supplement replaced them after review.",
