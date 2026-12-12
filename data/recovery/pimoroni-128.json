@@ -1,0 +1,47 @@
+{
+  "storeId": "pimoroni",
+  "previousRawSha256": "c815fd63f225324423bcdaa64d613b6a683f534a1edc7c4ec1d147c43f177e38",
+  "reviewedPriceChangeSha256": "761411034a498be8d85afbcbdce089e0982c7718660f0990bf7a1238944271f8",
+  "snapshots": [
+    {
+      "runId": "46615035466",
+      "rawSha256": "761411034a498be8d85afbcbdce089e0982c7718660f0990bf7a1238944271f8"
+    },
+    {
+      "runId": "46921126716",
+      "rawSha256": "2e074639f3ffa08ea3304f5aff239c5478c08cfa13d79f4432cfba25b178ef54"
+    },
+    {
+      "runId": "47196096541",
+      "rawSha256": "252bdf0c0c3fadc0000bc4bfb6b9a745d5cf06da613cc20425c90d34f5ab779f"
+    },
+    {
+      "runId": "47466784804",
+      "rawSha256": "7909ec9d671b6cc30ca30a060563a970c9c9da0c98292ef58cdd3164cee0d656"
+    },
+    {
+      "runId": "47593541861",
+      "rawSha256": "257c78735c892558032a7587e4f5804f2907b34a9ddb5754b2d8c7f3bb42bef6"
+    },
+    {
+      "runId": "47731219737",
+      "rawSha256": "ebf1a83566764bb2510405509b9a91e8be48825efbe87e307d01a61d947592f9"
+    },
+    {
+      "runId": "48004227505",
+      "rawSha256": "75c2690246e337ddb934f7dabc658e619c6f57ed2590c819099c454a05e4c757"
+    },
+    {
+      "runId": "48229702122",
+      "rawSha256": "166b869f51d82460590c20075eece21535b0613f825cdb89656eca1a879d095b"
+    },
+    {
+      "runId": "48507472452",
+      "rawSha256": "5d410b981d7bc1df810ff000aa48564f21f432a3fe49d69af2278d50a494622c"
+    },
+    {
+      "runId": "48759408290",
+      "rawSha256": "7194a898c9f5f2e73c960e4485f1b66576758ffcdd160ddf2a10feaef3dbf3a6"
+    }
+  ]
+}
