@@ -1576,3 +1576,5 @@ Learning: check each listing claim against the rendering code, not against the p
 
 - Date-based reconstruction of the KSY fixture orphaned a refreshed Akizuki row. Reproduce only the requested store and assert the whole serialized catalogue with later rows intact. Use a synthetic date later than the last supplement. All 1,343 tests passed with the original Pimoroni snapshot.
 - The ZIP exposed the Maker Pi RP2040 links and the HUSKYLENS 2 storage difference on the retailer page. Read displayed copy inside the shadow tree. The host element alone returns no panel text.
+
+- #158 CI on 70d8364 reached the new S014-IF histories. The saved site predates both listings, so reading the file directly failed. Return a Pages-style 404 for exactly those two expected paths and check that no other variant is requested.
