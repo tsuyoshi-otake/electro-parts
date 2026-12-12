@@ -7,6 +7,7 @@ import type { JpyRate } from '../core/exchangeRate.ts';
 import { availabilityLabel, basisLabel, caveatText, formatDate, formatDateTime, formatPercent, formatPriceValue, formatSignedMoney, formatStockCount } from '../core/format.ts';
 import { appliedCardFee, DEFAULT_PREFERENCES, type Preferences } from '../core/preferences.ts';
 import { buildStepChart, buildComparisonChart, buildInventoryChart, type ComparisonSeries, type InventorySeries } from './chart.ts';
+import { clearReadouts } from './chartReadout.ts';
 import { comparisonEligibility, entriesForOffer, listingStatus, primaryQuote, shownOffer, type RelatedEntry } from '../core/relations.ts';
 import { buildPeriodControls, buildSalesSummary, PERIOD_CSS, type SalesRow } from './periodView.ts';
 import { RELATED_CSS, renderRelatedGroups, renderStorePrices } from './related.ts';
@@ -17,11 +18,8 @@ import { YEN_CSS, yenConverter, type YenConverter } from './yen.ts';
  * The history panel. Rendered into a Shadow DOM root so neither the page's
  * CSS nor ours leaks. Every piece of text is assigned through `textContent`.
  *
- * Layout: the panel is mounted as a full-width block, so the chart is the
- * primary element (left) and the figures read as a compact summary beside it
- * (right). Narrow viewports or embedding columns stack the two, chart first,
- * so the order never depends on the store's layout. No animation
- * anywhere (ADR-0011).
+ * The recorded prices, differences and dates lead at every width. The same
+ * card grid wraps into one column in a narrow mount. No animation (ADR-0011).
  */
 
 export const PANEL_TITLE = 'Electronics Price History';
@@ -67,8 +65,11 @@ function shownQuantities(inventory: InventoryV1): boolean {
  * The stock chart heading; it explains 「N+」 only when a count reached a store's cap
  * and its step lies inside the window, so the note never names a mark that is not drawn.
  */
-function stockHeading(stock: readonly InventorySeries[]): string {
-  const drawnAtCap = (s: InventorySeries) => s.points.some(([t, n], i) => n !== null && n >= s.cappedAt! && t <= s.end && (s.points[i + 1]?.[0] ?? s.end) >= s.start);
+function stockHeading(stock: readonly InventorySeries[], from: number): string {
+  const drawnAtCap = (s: InventorySeries) => {
+    const start = Math.max(s.start, from);
+    return start <= s.end && s.points.some(([t, n], i) => n !== null && n >= s.cappedAt! && t <= s.end && (s.points[i + 1]?.[0] ?? Infinity) > start);
+  };
   const caps = [...new Set(stock.flatMap((s) => s.cappedAt !== undefined && drawnAtCap(s) ? [s.cappedAt] : []))];
   const capNote = caps.map((c) => `「${c}+」は${c}以上`).join('、');
   return `在庫数の推移（店舗のページが示す数。${capNote === '' ? '' : `${capNote}。`}実在庫を保証しません）`;
@@ -79,12 +80,8 @@ function stockHeading(stock: readonly InventorySeries[]): string {
  * inherit the store's font from it. `.eph` therefore starts from `all: initial`
  * and sets its own text properties; no page selector reaches inside the shadow root.
  *
- * The chart always spans the panel and everything else follows below it, at every
- * width (#71). Below the chart the space is shared by width, never by store: the
- * store price cards wrap into as many columns as fit (related.ts), and a product
- * without other stores puts its statistics beside its current price once the
- * panel's inner width reaches 560px. Without container queries (Chrome 102–104)
- * that statistics block simply stays under the price.
+ * A single store's price and observation fit side by side from 560px.
+ * Without container queries they stack, like a narrow mount.
  */
 export const PANEL_CSS = `
 :host { all: initial; display: block; }
@@ -114,23 +111,27 @@ export const PANEL_CSS = `
 .eph[data-theme="dark"] .badge.stale { background: #3b2f14; color: #f0c274; }
 .eph[data-theme="dark"] .badge.error { background: #3d1f1f; color: #f5a3a3; }
 .theme-controls { display: flex; gap: 4px; }
-.theme-controls button, .period-controls button, .settings-button { font: inherit; font-size: 12px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--muted); border-radius: 4px; background: var(--bg); color: var(--fg); cursor: pointer; }
-@media (hover: hover) { .theme-controls button:hover, .period-controls button:hover, .settings-button:hover { background: var(--chip); } }
+.eph :is(.theme-controls, .period-controls, .series-empty) button, .settings-button { font: inherit; font-size: 12px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--muted); border-radius: 4px; background: var(--bg); color: var(--fg); cursor: pointer; }
+@media (hover: hover) { .eph :is(.theme-controls, .period-controls, .series-empty) button:hover, .settings-button:hover { background: var(--chip); } }
 .theme-controls button[aria-pressed="true"], .period-controls button[aria-pressed="true"] { background: var(--chip); border-color: var(--accent); color: var(--accent); font-weight: 700; }
-.theme-controls button:active, .period-controls button:active, .settings-button:active { background: var(--line); }
-.theme-controls button:focus-visible, .period-controls button:focus-visible, .settings-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (pointer: coarse) { .theme-controls button, .period-controls button, .settings-button { min-height: 44px; } }
+.eph :is(.theme-controls, .period-controls, .series-empty) button:active, .settings-button:active { background: var(--line); }
+.eph :is(.theme-controls, .period-controls, .series-empty) button:focus-visible, .settings-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { .eph :is(.theme-controls, .period-controls, .series-empty) button, .settings-button { min-height: 44px; } }
 .spacer { flex: 1 1 auto; }
 .basis { font-size: 12px; color: var(--muted); }
 .eph select { font: inherit; font-size: 12px; max-width: 100%; min-width: 0; padding: 2px 4px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
 
-.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 12px; }
+.body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 10px; }
+.current-price { min-width: 0; overflow-wrap: anywhere; }
+.current-price .hero-info { margin-top: 4px; }
 @container (min-width: 560px) {
-  .body:not(.has-comparison) > .stats-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 32px; align-items: start; }
-  .body:not(.has-comparison) > .stats-col > .rows { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+  .stats-col > .current-price { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); column-gap: 24px; align-content: center; }
+  .stats-col > .current-price > .hero-info { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin-top: 0; }
 }
-.chart-box { min-width: 0; min-height: 90px; }
+.chart-box { min-width: 0; min-height: 90px; padding-top: 10px; border-top: 1px solid var(--line); }
+.series-empty:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; }
 .eph svg { display: block; width: 100%; height: auto; }
+.eph svg[tabindex="0"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .eph .eph-grid { stroke: var(--line-soft); stroke-width: 1; }
 .eph .eph-axis, .eph .eph-chart-empty { font-size: 12px; fill: var(--muted); }
 .eph .eph-line { stroke: var(--accent); stroke-width: 2.5; }
@@ -154,8 +155,8 @@ export const PANEL_CSS = `
 
 .rows { margin: 12px 0 0; }
 .rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 5px 0; border-top: 1px solid var(--line-soft); }
-.rows dt { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.rows dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.rows dt { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.rows dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .rows dd .sub { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
 
 .foot-blocks { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 8px; }
@@ -222,19 +223,18 @@ function renderChart(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   // and never starts before the first one (ADR-0031).
   const windowEnd = Math.max(end, ...series.map((s) => s.end));
   const earliest = Math.min(start, ...series.map((s) => s.start));
+  // Series retain their own observed extents. Both charts clip them to the same window.
+  const stock: InventorySeries[] = showStock
+    ? series.flatMap((s, index) => s.inventory !== null && shownQuantities(s.inventory)
+      ? [{ id: s.id, label: s.label, index, points: s.inventory.points, start: s.start, end: s.end, ...(s.inventory.cappedAt === undefined ? {} : { cappedAt: s.inventory.cappedAt }) }]
+      : [])
+    : [];
   const viewOf = (period: ChartPeriodId) => {
     const from = chartWindowStart(period, windowEnd, earliest);
-    const windowed = series.map((s) => ({ ...s, start: Math.max(s.start, from) }));
-    // Stock counts share the price chart's series, colors and store switches.
-    const stock: InventorySeries[] = showStock
-      ? windowed.flatMap((s, index) => s.inventory !== null && shownQuantities(s.inventory)
-        ? [{ id: s.id, label: s.label, index, points: s.inventory.points, start: s.start, end: s.end, ...(s.inventory.cappedAt === undefined ? {} : { cappedAt: s.inventory.cappedAt }) }]
-        : [])
-      : [];
-    const sales: SalesRow[] = showStock
-      ? windowed.map((s) => ({ id: s.id, label: s.label, estimate: s.inventory !== null && shownQuantities(s.inventory) ? estimateSales(s.inventory.points, s.availability, from, s.end, s.inventory.cappedAt) : null }))
-      : [];
-    return { from, series: windowed, stepStart: Math.max(start, from), stock, sales };
+    const sales: SalesRow[] = stock.map((s) => ({
+      id: s.id, label: s.label, estimate: estimateSales(s.points, series[s.index]!.availability, from, s.end, s.cappedAt),
+    }));
+    return { window: { start: from, end: windowEnd }, sales };
   };
   const draw = () => {
     if (box.childNodes.length > 0) return;
@@ -243,29 +243,44 @@ function renderChart(ctx: PanelContext, parent: HTMLElement, product: ProductFil
     const hidden = ctx.hiddenSeries ??= new Set();
     let view = viewOf(ctx.chartPeriod ?? DEFAULT_CHART_PERIOD);
     const makeSvg = () => others.length
-      ? buildComparisonChart(doc, view.series, { width, height: width < 450 ? 220 : CHART_SIZE.height, currency: segment.basis.currency })
+      ? buildComparisonChart(doc, series, { width, height: width < 450 ? 220 : CHART_SIZE.height, currency: segment.basis.currency, window: view.window })
       : buildStepChart(doc, segment.points, segment.presence, {
         width, height: width < 450 ? 220 : CHART_SIZE.height,
-        start: view.stepStart,
+        window: view.window,
+        start,
         end,
         currency: segment.basis.currency,
         label: basisLabel(segment.basis),
       });
-    const makeStock = () => buildInventoryChart(doc, view.stock, { width, height: width < 450 ? 110 : 120 });
-    // Everything drawn per store follows the store switches (the lines and the sales rows);
-    // a hidden store stays hidden after a resize or a change of period.
-    const applyHidden = () => {
-      for (const part of box.querySelectorAll<HTMLElement | SVGElement>('[data-series]')) part.style.display = hidden.has(part.dataset['series']!) ? 'none' : '';
-    };
+    const makeStock = () => buildInventoryChart(doc, stock, { width, height: width < 450 ? 110 : 120, window: view.window });
+    const plots = text(doc, 'div', '', 'chart-plots');
+    const empty = text(doc, 'div', '表示する店舗を選択してください', 'series-empty');
+    empty.setAttribute('role', 'status');
     let svg = makeSvg();
     let stockSvg: SVGSVGElement | null = null;
-    const stockBox = view.stock.length ? text(doc, 'div', '', 'stock-chart') : null;
+    const stockBox = stock.length ? text(doc, 'div', '', 'stock-chart') : null;
+    const stockTitle = text(doc, 'div', '', 'related-meta');
+    // A single-store chart has no switches. A previously hidden series can
+    // never leave that view blank if a comparison becomes unavailable.
+    const visible = (id: string) => !others.length || !hidden.has(id);
+    const applyHidden = () => {
+      clearReadouts(box);
+      plots.hidden = !series.some((s) => visible(s.id));
+      empty.hidden = !plots.hidden;
+      for (const part of plots.querySelectorAll<HTMLElement | SVGElement>('[data-series]')) part.style.display = visible(part.dataset['series']!) ? '' : 'none';
+      if (stockBox) {
+        const shown = stock.filter((s) => visible(s.id));
+        stockBox.hidden = !shown.length;
+        stockTitle.textContent = stockHeading(shown, view.window.start);
+      }
+    };
     // The stock section: heading, chart and the estimate, rebuilt for the chosen period.
     const fillStock = () => {
       if (stockBox === null) return;
       stockSvg = makeStock();
-      const summary = buildSalesSummary(doc, view.sales, { from: view.from, to: windowEnd });
-      stockBox.replaceChildren(text(doc, 'div', stockHeading(view.stock), 'related-meta'), stockSvg, ...(summary === null ? [] : [summary]));
+      const methodOpen = stockBox.querySelector<HTMLDetailsElement>('details[data-state-key="sales-method"]')?.open ?? false;
+      const summary = buildSalesSummary(doc, view.sales, { from: view.window.start, to: windowEnd }, methodOpen);
+      stockBox.replaceChildren(stockTitle, stockSvg, ...(summary === null ? [] : [summary]));
     };
     fillStock();
     const periods = buildPeriodControls(doc, ctx.chartPeriod ?? DEFAULT_CHART_PERIOD, (id) => {
@@ -275,21 +290,42 @@ function renderChart(ctx: PanelContext, parent: HTMLElement, product: ProductFil
       fillStock();
       applyHidden();
     });
+    box.appendChild(periods);
     if (others.length) {
       const controls = doc.createElement('div'); controls.className = 'series-controls'; controls.setAttribute('role', 'group'); controls.setAttribute('aria-label', 'グラフに表示する店舗');
-      const message = text(doc, 'div', '表示する店舗を選択してください', 'related-meta'); message.setAttribute('role', 'status');
-      const updateMessage = () => { message.hidden = series.some((s) => !hidden.has(s.id)); };
+      const switches: HTMLInputElement[] = [];
       series.forEach((s, i) => {
         const label = doc.createElement('label'); label.dataset['seriesIndex'] = String(i);
         const input = doc.createElement('input'); input.type = 'checkbox'; input.checked = !hidden.has(s.id); input.dataset['focusKey'] = `series-${s.id}`;
-        input.addEventListener('change', () => { if (input.checked) hidden.delete(s.id); else hidden.add(s.id); applyHidden(); updateMessage(); });
+        input.addEventListener('change', () => { if (input.checked) hidden.delete(s.id); else hidden.add(s.id); applyHidden(); });
+        switches.push(input);
         const swatch = text(doc, 'span', '', 'series-swatch'); swatch.setAttribute('aria-hidden', 'true');
         label.append(input, swatch, doc.createTextNode(s.label)); controls.appendChild(label);
       });
-      box.append(periods, controls, svg, message, text(doc, 'div', '各店舗の最終観測までを表示。観測が1回だけの店舗は点のみです。最終観測より後の価格は未確認です。グラフに重ねると、その日の各店舗の記録価格を表示します（キーボードでは点にフォーカス）。', 'related-meta'));
-      updateMessage();
-    } else box.append(periods, svg);
-    if (stockBox !== null) box.appendChild(stockBox);
+      const restore = doc.createElement('button');
+      restore.type = 'button';
+      restore.textContent = 'すべて表示';
+      restore.dataset['focusKey'] = 'series-restore';
+      restore.addEventListener('click', () => {
+        for (const s of series) hidden.delete(s.id);
+        for (const input of switches) input.checked = true;
+        applyHidden();
+        switches[0]?.focus({ preventScroll: true });
+      });
+      empty.appendChild(restore);
+      box.append(controls, empty);
+    }
+    plots.appendChild(svg);
+    if (stockBox !== null) plots.appendChild(stockBox);
+    const help = doc.createElement('details');
+    help.dataset['stateKey'] = 'chart-help';
+    const summary = text(doc, 'summary', 'グラフの見方・操作方法');
+    summary.dataset['focusKey'] = 'chart-help';
+    help.appendChild(summary);
+    if (others.length) help.appendChild(text(doc, 'p', '各店舗の最終観測までを表示します。観測が1回だけの店舗は点のみです。最終観測より後の価格は未確認です。', 'related-meta'));
+    help.appendChild(text(doc, 'p', 'グラフにポインターを合わせるかタップすると、その日の記録を確認できます。キーボードではグラフにフォーカスし、左右キーで移動します。', 'related-meta'));
+    plots.appendChild(help);
+    box.appendChild(plots);
     applyHidden();
     // Resize only the SVGs, not the controls or data. This keeps axis text
     // readable on narrow screens and avoids refetching or losing checkboxes.
@@ -309,6 +345,9 @@ function renderChart(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   if (ctx.lazyChart && view !== null && typeof view.IntersectionObserver === 'function') {
     const io = new view.IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting)) {
+        // Once visible, redraw synchronously so disclosure and focus restoration
+        // can see the chart controls when another result arrives.
+        ctx.lazyChart = false;
         draw();
         io.disconnect();
       }
@@ -341,7 +380,7 @@ function renderStats(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   const current = doc.createElement('div');
   current.className = 'current-price';
   const priceLabel = !listed ? '掲載時の記録価格' : ownFresh ? '現在の記録価格' : '観測時の記録価格';
-  const heading = related.length ? `${storeLabel(product.storeId)}（閲覧中）${listed && ownFresh ? '' : ' · ' + priceLabel}` : priceLabel;
+  const heading = related.length ? `${storeLabel(product.storeId)}（閲覧中） · ${priceLabel}` : priceLabel;
   current.appendChild(text(doc, 'div', heading, 'hero-label'));
   const recorded = formatPriceValue(s.current, currency);
   const inYen = yen.convert(s.current, currency);
@@ -363,16 +402,19 @@ function renderStats(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   const since = Math.max(s.currentSinceAt, segment.presence.at(-1)?.[0] ?? s.currentSinceAt);
   const first = s.previousDistinct === null && since === s.segmentStartAt;
   const timing = listed && ownFresh ? `${formatDate(since)} から` : `価格記録 ${formatDateTime(s.currentSinceAt)}`;
-  current.appendChild(text(doc, 'div', timing + (listed && first ? '(初回観測)' : ''), 'hero-meta'));
+  const info = text(doc, 'div', '', 'hero-info');
+  info.appendChild(text(doc, 'div', timing + (listed && first ? '(初回観測)' : ''), 'hero-meta'));
   const lastAvail = offer.availability[offer.availability.length - 1];
-  if (related.length) {
-    if (listed) {
-      current.appendChild(text(doc, 'div', `最終観測 ${formatDateTime(product.product.lastSeenAt)}`, 'hero-meta'));
-      if (lastAvail) current.appendChild(text(doc, 'div', `観測時の在庫: ${availabilityLabel(lastAvail[1])}`, 'hero-meta'));
-    }
-    col.appendChild(text(doc, 'div', '店舗別の記録価格', 'comparison-heading'));
-    renderStorePrices(doc, col, current, product, segment, related, storeLabel, ownFresh, yen);
-  } else col.appendChild(current);
+  const qty = offer.inventory.points.at(-1);
+  const count = qty && qty[1] !== null && shownQuantities(offer.inventory) ? `在庫数 ${formatStockCount(qty[1], offer.inventory.cappedAt)}` : null;
+  if (listed) {
+    info.appendChild(text(doc, 'div', `最終観測 ${formatDateTime(product.product.lastSeenAt)}`, 'hero-meta hero-observation'));
+    const stock = lastAvail ? [`観測時の在庫: ${availabilityLabel(lastAvail[1])}`] : [];
+    if (count && qty) stock.push(qty[0] === product.product.lastSeenAt ? count : `${count}（${formatDate(qty[0])} 記録）`);
+    if (stock.length) info.appendChild(text(doc, 'div', stock.join(' · '), 'hero-meta hero-stock'));
+  }
+  current.appendChild(info);
+  renderStorePrices(doc, col, current, product, segment, related, storeLabel, ownFresh, yen);
   col.appendChild(fxSlot);
 
   const rows = doc.createElement('dl');
@@ -392,20 +434,16 @@ function renderStats(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   }
   // An active offer may have moved to a new basis. Its current stock doesn't date the old quote.
   if (lastAvail !== undefined && status !== 'segment_absent') {
-    const qty = offer.inventory.points[offer.inventory.points.length - 1];
-    const qtyText = qty !== undefined && qty[1] !== null && shownQuantities(offer.inventory)
-      ? `在庫数 ${formatStockCount(qty[1], offer.inventory.cappedAt)} · ${formatDate(qty[0])} 記録` : undefined;
+    const qtyText = qty && count ? `${count} · ${formatDate(qty[0])} 記録` : undefined;
     const label = `${availabilityLabel(lastAvail[1])}${lastAvail[4] !== null && lastAvail[4] !== availabilityLabel(lastAvail[1]) ? `(${lastAvail[4]})` : ''}`;
     const stockLabel = !listed ? '掲載時の在庫表示' : ownFresh ? '最新の在庫表示' : '観測時の在庫表示';
     row(doc, rows, stockLabel, `${label} · ${formatDate(lastAvail[0])} 記録`, qtyText);
   }
   const listingLabel = ownFresh ? (listed ? '現在掲載中' : '最新の観測では未掲載') : (listed ? '観測時に掲載' : '観測時に未掲載');
   row(doc, rows, '価格変更の記録', `${s.changePointCount} 件`, listingLabel);
-  if (related.length) {
-    const details = doc.createElement('details'); details.dataset['stateKey'] = 'own-statistics';
-    const summary = text(doc, 'summary', `${storeLabel(product.storeId)}の価格履歴・統計`);
-    summary.dataset['focusKey'] = 'own-statistics'; details.append(summary, rows); col.appendChild(details);
-  } else col.appendChild(rows);
+  const details = doc.createElement('details'); details.dataset['stateKey'] = 'own-statistics';
+  const summary = text(doc, 'summary', related.length ? `${storeLabel(product.storeId)}の価格履歴・統計` : '価格履歴・統計と在庫の記録日');
+  summary.dataset['focusKey'] = 'own-statistics'; details.append(summary, rows); col.appendChild(details);
   parent.appendChild(col);
 }
 
@@ -618,8 +656,8 @@ function renderPanelContent(ctx: PanelContext, shadow: ShadowRoot, state: LoadSt
     }
     const body = doc.createElement('div');
     body.className = `body${ctx.related?.length ? ' has-comparison' : ''}`;
-    renderChart(ctx, body, product, offer, picked.segment, ownFresh);
     renderStats(ctx, body, product, offer, picked.segment, ownFresh, yen, fxSlot);
+    renderChart(ctx, body, product, offer, picked.segment, ownFresh);
     root.appendChild(body);
     tail.className = 'foot-blocks';
     root.appendChild(tail);

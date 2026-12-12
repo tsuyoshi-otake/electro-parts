@@ -13,6 +13,8 @@ export const PERIOD_CSS = `
 .eph .period-controls { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
 .eph .sales-summary { margin-top: 8px; }
 .eph .sales-summary .rows { margin-top: 4px; }
+.eph .sales-heading { font-size: 12px; font-weight: 700; }
+.eph .sales-summary .rows dd { font-size: 15px; }
 `;
 
 function node(doc: Document, tag: string, content: string, className?: string): HTMLElement {
@@ -62,10 +64,9 @@ function soldText(estimate: SalesEstimate): string {
   return estimate.atLeast ? `${units(estimate.soldUnits)}以上` : `約${units(estimate.soldUnits)}`;
 }
 
-function detailText(estimate: SalesEstimate, from: number): string {
+function detailText(estimate: SalesEstimate): string {
   const parts = [estimate.decreases === 0 ? '在庫数の減少は記録されていません' : `在庫数の減少 ${estimate.decreases} 回`];
   if (estimate.increases > 0) parts.push(`増加 ${estimate.increases} 回（+${units(estimate.addedUnits)}）`);
-  if (startsLate(estimate, from)) parts.push(`記録は ${formatDate(estimate.since)} から`);
   return parts.join(' · ');
 }
 
@@ -73,24 +74,33 @@ function detailText(estimate: SalesEstimate, from: number): string {
  * The estimate per store with a recorded count, under the stock chart. Absent
  * when no store has one. The note says what the figure is, once, not per store.
  */
-export function buildSalesSummary(doc: Document, rows: readonly SalesRow[], range: { from: number; to: number }): HTMLElement | null {
+export function buildSalesSummary(doc: Document, rows: readonly SalesRow[], range: { from: number; to: number }, methodOpen = false): HTMLElement | null {
   const shown = rows.flatMap((row) => (row.estimate === null ? [] : [{ row, estimate: row.estimate }]));
   if (shown.length === 0) return null;
   const box = doc.createElement('div');
   box.className = 'sales-summary';
-  box.appendChild(node(doc, 'div', `推定販売数（${formatDate(range.from)}〜${formatDate(range.to)}の在庫数の減少分の合計）`, 'related-meta'));
+  box.appendChild(node(doc, 'div', `推定販売数（${formatDate(range.from)}〜${formatDate(range.to)}）`, 'sales-heading'));
   const list = doc.createElement('dl');
   list.className = 'rows';
+  const method = doc.createElement('details');
+  method.dataset['stateKey'] = 'sales-method';
+  method.open = methodOpen;
+  const summary = node(doc, 'summary', '推定方法と在庫の増減');
+  summary.dataset['focusKey'] = 'sales-method';
+  method.appendChild(summary);
+  method.appendChild(node(doc, 'p', '期間内に店舗のページで確認した在庫数の減少分を合計した目安です。観測の間に入荷と販売が重なった分は含まれず、返品や在庫数の修正も区別できません。', 'related-meta'));
   for (const { row, estimate } of shown) {
     const item = doc.createElement('div');
     item.dataset['series'] = row.id;
     item.appendChild(node(doc, 'dt', row.label));
     const value = node(doc, 'dd', soldText(estimate));
-    value.appendChild(node(doc, 'span', detailText(estimate, range.from), 'sub'));
+    if (startsLate(estimate, range.from)) value.appendChild(node(doc, 'span', `記録は ${formatDate(estimate.since)} から`, 'sub'));
     item.appendChild(value);
     list.appendChild(item);
+    const detail = node(doc, 'div', `${row.label} · ${detailText(estimate)}`, 'related-meta');
+    detail.dataset['series'] = row.id;
+    method.appendChild(detail);
   }
-  box.appendChild(list);
-  box.appendChild(node(doc, 'div', '店舗のページが示す在庫数の変化から推した目安です。観測の間に入荷と販売が重なった分は含まれず、返品や在庫数の修正も区別できません。', 'related-meta'));
+  box.append(list, method);
   return box;
 }

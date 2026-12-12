@@ -99,6 +99,7 @@ test('production bundle compares both directions and toggles a series with the k
   await panel(page).screenshot({ path: 'test-results/e2e/comparison-desktop-dark.png' });
   // #76: over the other store's one observation, the readout names both stores in their colors.
   const comparison = panel(page).locator('.eph-comparison-chart');
+  await comparison.scrollIntoViewIfNeeded();
   const otherDot = (await comparison.locator('g[data-series]').nth(1).locator('circle').boundingBox())!;
   await page.mouse.move(otherDot.x + otherDot.width / 2, otherDot.y + otherDot.height / 2);
   await expect(comparison.locator('.eph-readout-text')).toHaveCount(3);
@@ -111,7 +112,9 @@ test('production bundle compares both directions and toggles a series with the k
   await expect(panel(page).locator('.eph-comparison-chart g[data-series]').nth(1)).toBeHidden();
   await expect(checkbox).toBeFocused();
   // A store switched off leaves the readout at the next move.
-  await page.mouse.move(otherDot.x + otherDot.width / 2 - 1, otherDot.y + otherDot.height / 2);
+  await comparison.scrollIntoViewIfNeeded();
+  const plot = (await comparison.locator('.eph-readout-hit').boundingBox())!;
+  await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height / 2);
   await expect(comparison.locator('.eph-readout-text')).toHaveCount(2);
   await expect(comparison.locator('.eph-readout')).not.toContainText('スイッチサイエンス');
   await page.mouse.move(1, 1);
@@ -149,8 +152,8 @@ test('production bundle compares both directions and toggles a series with the k
   await expect(panel(page).locator('.fx-note')).toContainText('1 GBP = 200.00円');
   await expect(panel(page).locator('.fx-note')).toContainText('1 USD = 150.00円');
   await expect(panel(page).locator('.fx-note a')).toHaveText('Rates By Exchange Rate API');
-  // #71: the chart spans the panel and the store prices follow below it at every width; below the chart the
-  // viewed store's card shares a row with the other stores whenever two cards fit.
+  // #146: prices, including the first other store's difference, precede the full-width chart.
+  // The viewed store's card shares a row with the other stores whenever two cards fit.
   const layout = () => panel(page).evaluate(el => {
     const root = el.shadowRoot!;
     const body = root.querySelector('.body')!.getBoundingClientRect();
@@ -158,12 +161,13 @@ test('production bundle compares both directions and toggles a series with the k
     const prices = root.querySelector('.stats-col')!.getBoundingClientRect();
     const lead = root.querySelector('.store-prices > .current-price')!.getBoundingClientRect();
     const first = root.querySelector('.store-prices > .store-price')!.getBoundingClientRect();
-    const order = chart.right <= prices.left + 1 ? 'left' : chart.bottom <= prices.top + 1 ? 'above' : 'after';
+    const delta = root.querySelector('.comparison-difference')!.getBoundingClientRect();
+    const order = prices.bottom <= chart.top + 1 && delta.height > 0 && delta.bottom <= chart.top + 1 ? 'prices-first' : 'misplaced';
     const fullWidth = Math.abs(chart.width - body.width) <= 1;
     const leadBeside = Math.abs(lead.top - first.top) < 2 && first.left >= lead.right;
     return `${order}${fullWidth ? ' full' : ''}${leadBeside ? ' beside' : ''}`;
   });
-  expect(await layout()).toBe('above full beside');
+  expect(await layout()).toBe('prices-first full beside');
   // Five store manifests, the page's own history and MAX_RELATED_HISTORY_LOADS (8) related histories: since 0.6.7 the
   // ATOM family also holds the official and せんごく ATOM Matrix pages, so 9 related products meet the cap.
   // 0.7.10 (#94): Pimoroni's manifest is the fifth (was four, 13 requests); the ATOM Lite now has 11 relations, still capped at 8 histories.
@@ -172,19 +176,36 @@ test('production bundle compares both directions and toggles a series with the k
   // 0.7.10: four other-store rows, so the fourth sits in the folded second grid; the first grid holds the viewed store and the first three.
   await expect.poll(() => panel(page).locator('.store-prices').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(1);
   await expect(panel(page).locator('.eph-comparison-chart')).toHaveAttribute('viewBox', /^0 0 3\d{2} 220$/);
-  expect(await layout()).toBe('above full');
+  expect(await layout()).toBe('prices-first full');
   // The store columns the panel sits in on the live sites (Switch Science 776px, せんごく 730px) stack the same way.
   await page.setViewportSize({ width: 1440, height: 1100 });
   const setPanelWidth = (width: string) => panel(page).evaluate((el, w) => { (el as HTMLElement).style.width = w; }, width);
   for (const width of ['860px', '776px', '730px']) {
     await setPanelWidth(width);
-    await expect.poll(layout, { message: width }).toBe('above full beside');
+    await expect.poll(layout, { message: width }).toBe('prices-first full beside');
   }
   await setPanelWidth('');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(checkbox).not.toBeChecked();
   await expect(panel(page).locator('.eph-comparison-chart g[data-series]').nth(1)).toBeHidden();
-  await checkbox.check();
+  // #148: toggling off the last store replaces both plots with a way back.
+  const switches = panel(page).locator('.series-controls input[type=checkbox]');
+  await switches.first().uncheck();
+  const restore = panel(page).getByRole('button', { name: 'すべて表示', exact: true });
+  await expect(restore).toBeVisible();
+  await expect(comparison).toBeHidden();
+  await panel(page).getByRole('button', { name: '1ヶ月', exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 844 });
+  await expect(restore).toBeVisible();
+  await expect(comparison).toBeHidden();
+  await restore.focus();
+  await page.keyboard.press('Enter');
+  await expect(restore).toBeHidden();
+  await expect(switches.first()).toBeChecked();
+  await expect(checkbox).toBeChecked();
+  await expect(comparison).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await panel(page).getByRole('button', { name: '全期間', exact: true }).click();
   await expect(panel(page).locator('.eph-comparison-chart g[data-series]').nth(1)).toBeVisible();
   expect(requests).toHaveLength(14);
   await panel(page).screenshot({ path: 'test-results/e2e/comparison-mobile.png' });
