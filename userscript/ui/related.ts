@@ -9,12 +9,14 @@ export const RELATED_CSS = `
 .eph .comparison-heading { margin: 0 0 8px; font-size: 12px; font-weight: 700; }
 .eph .stats-col { min-width: 0; }
 /* One column rule for both card lists, so the related cards wrap exactly like the store prices. */
-.eph .store-prices, .eph .related-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 14px 20px; margin-top: 12px; }
-.eph .store-price, .eph .store-prices > .current-price { min-width: 0; border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
-.eph .store-price > a { display: block; font-size: 12px; line-height: 1.5; margin-bottom: 6px; }
+.eph .store-prices, .eph .related-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 10px 20px; margin-top: 6px; }
+.eph .store-price, .eph .store-prices > .current-price { min-width: 0; border-top: 1px solid var(--line); padding-top: 8px; overflow-wrap: anywhere; }
+.eph .store-price > a { display: block; font-size: 12px; line-height: 1.5; margin-bottom: 4px; }
+.eph .store-title { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; }
+.eph .store-title > .comparison-heading, .eph .store-price > .comparison-heading { margin: 0 0 2px; }
 .eph .store-price .related-meta, .eph .store-price .comparison-note { line-height: 1.5; }
 .eph .store-price .hero-value { font-size: 22px; margin: 3px 0; }
-.eph .store-order { margin-top: 12px; }
+.eph .store-title > details { margin: 0; }
 .eph .store-prices-more { margin-top: 8px; }
 .eph .store-prices-more > .store-prices { margin-top: 4px; }
 .eph .related-more { margin-top: 8px; }
@@ -22,7 +24,7 @@ export const RELATED_CSS = `
 .eph .store-price .badge.cheapest { display: inline-block; margin: 0 0 4px; }
 .eph .related-name { font-size: 12px; overflow-wrap: anywhere; }
 .eph .related-meta, .eph .comparison-note { font-size: 12px; color: var(--muted); }
-.eph .comparison-difference { font-size: 12px; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.eph .comparison-difference { font-size: 13px; font-weight: 700; margin: 2px 0; font-variant-numeric: tabular-nums; }
 .eph .related-section { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
 .eph .related-card { min-width: 0; border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
 .eph .related-card ul { margin: 4px 0; padding-left: 18px; }
@@ -103,7 +105,7 @@ function evidence(doc: Document, entry: RelatedEntry): HTMLElement {
   return element;
 }
 
-function price(doc: Document, parent: HTMLElement, entry: RelatedEntry, yen: YenConverter | undefined): void {
+function price(doc: Document, parent: HTMLElement, entry: RelatedEntry, yen: YenConverter | undefined, difference?: string): void {
   const state = entry.state;
   if (state.kind === 'reference_only') {
     parent.appendChild(node(doc, 'div', '通信量を抑えるため履歴の自動取得は上位候補のみ。商品リンクで確認できます。', 'related-meta'));
@@ -127,10 +129,11 @@ function price(doc: Document, parent: HTMLElement, entry: RelatedEntry, yen: Yen
     const inYen = yen?.convert(quote.segment.stats.current, quote.segment.basis.currency) ?? null;
     parent.appendChild(node(doc, 'div', inYen?.amount ?? recorded, 'hero-value'));
     if (inYen) parent.appendChild(node(doc, 'div', `記録価格 ${recorded}${inYen.includes ? ` · ${inYen.includes}` : ''}`, 'fx-recorded'));
+    if (difference) parent.appendChild(node(doc, 'div', difference, 'comparison-difference'));
     if (listingStatus(state.product, quote.offer, quote.segment) === 'listed') {
       const availability = quote.offer.availability[quote.offer.availability.length - 1];
-      if (availability) parent.appendChild(node(doc, 'div', `観測時の在庫: ${availabilityLabel(availability[1])}`, 'related-meta'));
-      if (!warning) parent.appendChild(node(doc, 'div', `最終観測 ${formatDateTime(state.product.product.lastSeenAt)}`, 'related-meta'));
+      if (!warning) parent.appendChild(node(doc, 'div', `最終観測 ${formatDateTime(state.product.product.lastSeenAt)}`, 'related-meta hero-observation'));
+      if (availability) parent.appendChild(node(doc, 'div', `観測時の在庫: ${availabilityLabel(availability[1])}`, 'related-meta hero-stock'));
     } else {
       const listing = isCurrentRecord(state) ? '最新の観測では未掲載' : '観測時に未掲載';
       parent.appendChild(node(doc, 'div', `価格記録 ${formatDateTime(quote.segment.stats.currentSinceAt)} · ${listing}`, 'related-meta'));
@@ -151,13 +154,14 @@ function storePriceRow(doc: Document, current: ProductFileV1, segment: SegmentV1
   row.appendChild(node(doc, 'div', label(entry.target.storeId), 'comparison-heading'));
   if (cheapest) row.appendChild(node(doc, 'div', '最安（比較条件を確認した店舗の記録価格）', 'badge cheapest'));
   row.appendChild(productLink(doc, entry));
-  price(doc, row, entry, yen);
+  const eligibility = comparisonEligibility(current, segment, entry);
+  const difference = ownFresh && eligibility.comparable && eligibility.differenceMinor !== null
+    ? `記録価格差（他店 − 閲覧中） ${formatSignedMoney(eligibility.differenceMinor, segment.basis.currency)}` : undefined;
+  price(doc, row, entry, yen, difference);
   const currency = storePriceRank(entry)?.currency;
   if (currency && currency !== HOME_CURRENCY) row.appendChild(node(doc, 'div', '送料・関税別のため円の店舗の後に表示', 'related-meta'));
-  const eligibility = comparisonEligibility(current, segment, entry);
   if (eligibility.comparable && ownFresh) {
     row.appendChild(node(doc, 'div', eligibility.label, 'related-meta'));
-    if (eligibility.differenceMinor !== null) row.appendChild(node(doc, 'div', `記録価格差（他店 − 閲覧中） ${formatSignedMoney(eligibility.differenceMinor, segment.basis.currency)}`, 'comparison-difference'));
     row.appendChild(node(doc, 'div', '観測日時は店舗ごとに異なります。現在の最安価格を示すものではありません。', 'comparison-note'));
   } else row.appendChild(node(doc, 'div', `参考記録価格 · ${eligibility.comparable ? '閲覧中店舗の観測状況により比較対象外' : eligibility.reason}`, 'comparison-note'));
   row.appendChild(evidence(doc, entry));
@@ -174,7 +178,14 @@ export function renderStorePrices(doc: Document, parent: HTMLElement, lead: HTML
   const rows = orderStorePrices(entries.filter((e) => e.relation.kind === 'same_product' && e.relation.reviewStatus === 'verified'));
   if (!rows.length) { parent.appendChild(lead); return; }
   const cheapest = ownFresh ? cheapestComparable(current, segment, rows) : new Set<string>();
-  if (rows.length > 1) parent.appendChild(node(doc, 'div', '他店は在庫ありの店舗を先に、記録価格の安い順に表示しています。', 'related-meta store-order'));
+  const title = node(doc, 'div', '', 'store-title');
+  title.appendChild(node(doc, 'div', '店舗別の記録価格', 'comparison-heading'));
+  if (rows.length > 1) {
+    const order = details(doc, '店舗の表示順', 'store-order');
+    order.appendChild(node(doc, 'div', '他店は在庫ありの店舗を先に、記録価格の安い順に表示しています。', 'related-meta store-order'));
+    title.appendChild(order);
+  }
+  parent.appendChild(title);
   const grid = node(doc, 'div', '', 'store-prices');
   grid.appendChild(lead);
   for (const entry of rows.slice(0, VISIBLE_STORE_PRICES)) grid.appendChild(storePriceRow(doc, current, segment, entry, label, ownFresh, cheapest.has(entry.relation.id), yen));

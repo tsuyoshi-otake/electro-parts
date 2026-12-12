@@ -18,6 +18,23 @@ function setup() {
 }
 
 describe('cross-store comparison panel', () => {
+  it('puts both observations, stock, recorded prices and the price difference before the charts (#146)', () => {
+    const f = setup(); f.draw();
+    const body = f.shadow.querySelector('.body')!;
+    expect([...body.children].map((el) => el.className)).toEqual(['stats-col', 'chart-box']);
+    const cards = [...body.querySelectorAll('.stats-col > .store-prices > div')];
+    expect(cards.map((el) => el.className)).toEqual(['current-price', 'store-price']);
+    expect(cards[0]!.querySelector('.hero-value')?.textContent).toContain('￥1,200');
+    expect(cards[0]!.querySelector('.delta')?.textContent).toContain('+￥50');
+    expect(cards[1]!.querySelector('.hero-value')?.textContent).toBe('￥1,500');
+    expect(cards[1]!.querySelector('.comparison-difference')?.textContent).toContain('+￥300');
+    for (const card of cards) {
+      expect(card.querySelector('.hero-observation')?.textContent).toContain('最終観測 2026-09-06');
+      expect(card.querySelector('.hero-stock')?.textContent).toContain('在庫あり');
+      expect(card.querySelector('details .hero-value, details .comparison-difference, details .comparison-note')).toBeNull();
+    }
+  });
+
   it('filters related products by the displayed variant and restores them when switching back', () => {
     const f = setup();
     const first = f.current.offers[0]!;
@@ -184,6 +201,73 @@ describe('cross-store comparison panel', () => {
     expect(f.shadow.querySelector<HTMLElement>('[role="status"]')!.hidden).toBe(false);
   });
 
+  it('collapses plots, estimates and help until a store or all stores are restored (#148)', () => {
+    const f = setup(); f.draw();
+    const controls = () => [...f.shadow.querySelectorAll<HTMLInputElement>('.series-controls input')];
+    const plots = () => f.shadow.querySelector<HTMLElement>('.chart-plots')!;
+    const empty = () => f.shadow.querySelector<HTMLElement>('.series-empty')!;
+    expect(empty().hidden).toBe(true);
+    for (const input of controls()) input.click();
+    expect(controls().every((el) => !el.checked)).toBe(true);
+    expect(plots().hidden).toBe(true);
+    expect(plots().querySelectorAll('svg')).toHaveLength(2);
+    expect(plots().querySelector('.sales-summary')).not.toBeNull();
+    expect(plots().querySelector('[data-state-key="chart-help"]')).not.toBeNull();
+    expect(empty().hidden).toBe(false);
+    expect(empty().textContent).toContain('表示する店舗を選択してください');
+    f.shadow.querySelector<HTMLButtonElement>('[data-period="1m"]')!.click();
+    expect(plots().hidden).toBe(true);
+    f.draw();
+    expect(plots().hidden).toBe(true);
+    expect(empty().hidden).toBe(false);
+    const restore = empty().querySelector('button')!;
+    expect(restore.textContent).toBe('すべて表示');
+    const chart = plots().querySelector('svg');
+    restore.click();
+    expect(f.shadow.activeElement).toBe(controls()[0]);
+    expect(controls().every((el) => el.checked)).toBe(true);
+    expect(f.ctx.hiddenSeries?.size).toBe(0);
+    expect(plots().hidden).toBe(false);
+    expect(empty().hidden).toBe(true);
+    expect(plots().querySelector('svg')).toBe(chart);
+    expect([...plots().querySelectorAll<HTMLElement>('[data-series]')].every((el) => el.style.display === '')).toBe(true);
+    expect(f.shadow.querySelector('[data-period="1m"]')?.getAttribute('aria-pressed')).toBe('true');
+    for (const input of controls()) input.click();
+    controls()[1]!.click();
+    expect(plots().hidden).toBe(false);
+    expect(empty().hidden).toBe(true);
+    expect(controls()[0]!.checked).toBe(false);
+  });
+
+  it('keeps the empty state through resize and shows single-store history if comparison goes away', () => {
+    const previous = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
+    let resize!: () => void;
+    Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: class {
+      constructor(callback: () => void) { resize = callback; }
+      observe() {} disconnect() {}
+    } });
+    try {
+      const f = setup(); f.draw();
+      for (const input of f.shadow.querySelectorAll<HTMLInputElement>('.series-controls input')) input.click();
+      const box = f.shadow.querySelector('.chart-box')!;
+      Object.defineProperty(box, 'clientWidth', { value: 390 });
+      resize();
+      expect(box.querySelector('svg')?.getAttribute('viewBox')).toContain('390');
+      expect(box.querySelector<HTMLElement>('.chart-plots')?.hidden).toBe(true);
+      expect(box.querySelector<HTMLElement>('.series-empty')?.hidden).toBe(false);
+      f.ctx.related = [];
+      f.draw();
+      expect(f.shadow.querySelector('.series-controls')).toBeNull();
+      expect(f.shadow.querySelector<HTMLElement>('.chart-plots')?.hidden).toBe(false);
+      expect(f.shadow.querySelector<HTMLElement>('.stock-chart')?.hidden).toBe(false);
+      expect(f.shadow.querySelector<HTMLElement>('.sales-summary [data-series="current"]')?.style.display).toBe('');
+      f.ctx.cleanup?.();
+    } finally {
+      if (previous) Object.defineProperty(window, 'ResizeObserver', previous);
+      else Reflect.deleteProperty(window, 'ResizeObserver');
+    }
+  });
+
   it('leaves a store switched off out of the pointer readout on both charts (#76)', () => {
     const f = setup(); f.draw();
     const readRows = () => [...f.shadow.querySelectorAll<SVGSVGElement>('.eph-comparison-chart, .eph-inventory-chart')].map((svg) => {
@@ -251,7 +335,8 @@ describe('cross-store comparison panel', () => {
     expect(a.querySelector('path')?.getAttribute('d')).toMatch(/^M73\.3 [\d.]+H345\.0$/);
     expect(b.querySelector('path')).toBeNull(); expect(b.querySelectorAll('circle')).toHaveLength(1);
     expect(b.querySelector('circle')!.getAttribute('aria-label')).toContain('2026-09-03');
-    expect(b.querySelector('circle')!.getAttribute('tabindex')).toBe('0');
+    expect(svg.getAttribute('tabindex')).toBe('0');
+    expect(svg.querySelector('circle[tabindex]')).toBeNull();
   });
 
   it.each([280, 350, 640])('labels both ends with times for a short history at width %i', (width) => {

@@ -35,21 +35,27 @@ test('M5Stack extension selects USD variants, shows a daily yen reference and pr
     await expect(panel.locator('.current-price > .hero-value')).toHaveText('約 ￥868');
     await expect(panel.locator('.current-price > .fx-recorded')).toContainText('記録価格 $5.50');
     await expect(panel.locator('.fx-note a')).toHaveAttribute('href','https://www.exchangerate-api.com');
-    // #71: the chart spans the panel at every width; with no other store, the statistics sit beside the current
-    // price once the inner width reaches 560px (a 594px host: 16px padding and a 1px border on each side).
+    // #146 / #147: stock and observation stay visible above the full-width chart with statistics closed.
+    // The current price and its observation share a row once the panel's inner width reaches 560px.
     const statsLayout=()=>panel.evaluate(el=>{
       const root=el.shadowRoot!;const body=root.querySelector('.body:not(.has-comparison)')!.getBoundingClientRect();
       const chart=root.querySelector('.chart-box')!.getBoundingClientRect();
-      const price=root.querySelector('.stats-col > .current-price')!.getBoundingClientRect();
-      const rows=root.querySelector('.stats-col > .rows')!.getBoundingClientRect();
-      const stats=Math.abs(price.top-rows.top)<2&&rows.left>=price.right?'beside':rows.top>=price.bottom?'below':'overlap';
-      return `${chart.bottom<=price.top+1&&Math.abs(chart.width-body.width)<=1?'chart-above':'chart-elsewhere'} ${stats}`;
+      const price=root.querySelector('.current-price > .hero-value')!.getBoundingClientRect();
+      const info=root.querySelector('.current-price > .hero-info')!.getBoundingClientRect();
+      const placement=info.left>=price.right?'beside':info.top>=price.bottom?'below':'overlap';
+      return `${Math.max(price.bottom,info.bottom)<=chart.top+1&&Math.abs(chart.width-body.width)<=1?'price-first':'misplaced'} ${placement}`;
     });
-    for(const [width,expected] of [['1080px','chart-above beside'],['594px','chart-above beside'],['593px','chart-above below'],['400px','chart-above below']] as const){
+    const details=panel.locator('details[data-state-key="own-statistics"]');
+    await expect(details.locator('.rows')).toBeHidden();
+    await expect(panel.locator('.current-price .hero-observation')).toBeVisible();
+    await expect(panel.locator('.current-price .hero-stock')).toBeVisible();
+    for(const [width,expected] of [['1080px','price-first beside'],['594px','price-first beside'],['593px','price-first below'],['400px','price-first below']] as const){
       await panel.evaluate((el,w)=>{(el as HTMLElement).style.width=w;},width);
       await expect.poll(statsLayout,{message:width}).toBe(expected);
     }
     await panel.evaluate(el=>{(el as HTMLElement).style.width='';});
+    await details.locator('summary').click();
+    await expect(details.locator('.rows')).toBeVisible();
     await expect(panel.locator('section')).toHaveAttribute('data-theme','light');
     const originalBody = await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor);
     await panel.getByLabel('バリエーション').selectOption('50308212326657');

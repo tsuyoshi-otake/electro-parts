@@ -117,6 +117,7 @@ describe('same-product store rows in the panel (#55)', () => {
     expect([...more.querySelectorAll('.store-price')].map((r) => (r as HTMLElement).dataset['relationId'])).toEqual(['c', 'usd']);
     expect(more.querySelector('[data-relation-id="usd"]')!.textContent).toContain('送料・関税別');
     expect(parent.querySelector('.store-order')!.textContent).toBe('他店は在庫ありの店舗を先に、記録価格の安い順に表示しています。');
+    expect(parent.querySelector('.store-order')!.closest('details')?.open).toBe(false);
     expect(parent.textContent).not.toContain('最安');
   });
 

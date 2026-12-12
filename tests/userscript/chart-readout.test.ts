@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { PresencePointV1, PricePointV1 } from '../../src/publisher/contract.ts';
 import { buildComparisonChart, buildInventoryChart, buildStepChart, type InventorySeries } from '../../userscript/ui/chart.ts';
-import { formatDate } from '../../userscript/core/format.ts';
+import { formatDate, formatDateTime, formatMoney } from '../../userscript/core/format.ts';
+import { clearReadouts } from '../../userscript/ui/chartReadout.ts';
 
 const D = 86_400_000;
 const t = (day: number) => 1_800_000_000_000 + day * D;
@@ -17,10 +18,16 @@ function onPage(svg: SVGSVGElement): SVGSVGElement {
   return svg;
 }
 
-function pointer(svg: SVGSVGElement, type: string, px: number, pointerType = 'mouse'): void {
-  const event = new MouseEvent(type, { clientX: OFFSET + px * SCALE, bubbles: true });
+function pointer(svg: SVGSVGElement, type: string, px: number, pointerType = 'mouse', py = 0): void {
+  const event = new MouseEvent(type, { clientX: OFFSET + px * SCALE, clientY: py * SCALE, bubbles: true });
   Object.defineProperty(event, 'pointerType', { value: pointerType });
   svg.querySelector('.eph-readout-hit')!.dispatchEvent(event);
+}
+
+function press(svg: SVGSVGElement, key: string): void {
+  const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+  svg.dispatchEvent(event);
+  expect(event.defaultPrevented).toBe(true);
 }
 
 const lines = (svg: SVGSVGElement) => [...svg.querySelectorAll('.eph-readout-text')].map((n) => n.textContent);
@@ -97,10 +104,41 @@ describe('pointer readout on the single-store price chart (#76)', () => {
     expect(guideX(svg)).toBeCloseTo(x(t(8)), 1);
   });
 
-  it('reads a dot when the pointer is just off it', () => {
-    const { svg, d6 } = chart();
+  it('keeps the price before a change unless the pointer lands on its marker (#144)', () => {
+    const { svg, d6, x } = chart();
     pointer(svg, 'pointermove', Number(d6.getAttribute('cx')) - 3);
-    expect(lines(svg)[1]).toBe('￥90〜￥110');
+    expect(lines(svg)[1]).toBe('￥100');
+    pointer(svg, 'pointermove', x(t(6)) - 0.25, 'mouse', Number(d6.getAttribute('cy')));
+    expect(lines(svg)).toEqual([formatDate(t(6)), '￥90〜￥110']);
+    expect(guideX(svg)).toBeCloseTo(x(t(6)), 2);
+  });
+
+  it('moves one keyboard stop per plotted change, showing the same values as the pointer (#149)', () => {
+    const { svg, x } = chart();
+    const summary = svg.getAttribute('aria-label');
+    expect(svg.tabIndex).toBe(0);
+    expect(svg.querySelectorAll('[tabindex]')).toHaveLength(0);
+    svg.focus();
+    expect(document.activeElement).toBe(svg);
+    expect(lines(svg)).toEqual([formatDate(t(0)), '￥100']);
+    press(svg, 'ArrowRight');
+    expect(svg.getAttribute('aria-label')).toContain(formatDateTime(t(6)));
+    expect(svg.getAttribute('aria-label')).toContain('￥90〜￥110');
+    const keyboard = lines(svg);
+    pointer(svg, 'pointermove', x(t(6)));
+    expect(lines(svg)).toEqual(keyboard);
+    press(svg, 'ArrowLeft');
+    expect(lines(svg)[1]).toBe('￥100');
+    press(svg, 'End');
+    expect(guideX(svg)).toBeCloseTo(x(t(6)), 1);
+    press(svg, 'Home');
+    expect(guideX(svg)).toBeCloseTo(x(t(0)), 1);
+    press(svg, 'Escape');
+    expect(lines(svg)).toEqual([]);
+    expect(svg.getAttribute('aria-label')).toBe(summary);
+    press(svg, 'ArrowRight');
+    svg.blur();
+    expect(lines(svg)).toEqual([]);
   });
 
   it('puts the label right of the guide, or left of it near the right edge', () => {
@@ -167,6 +205,22 @@ describe('pointer readout on the store comparison chart (#76)', () => {
     expect(lines(svg)).toContain('C ￥130');
   });
 
+  it('stops on an isolated observation and skips hidden stores and simultaneous duplicates (#149)', () => {
+    const { svg, x } = chart();
+    expect(svg.querySelectorAll('[tabindex]')).toHaveLength(0);
+    svg.focus();
+    expect(lines(svg)).toEqual([formatDate(t(0)), 'A ￥100', 'B ￥120', 'C 観測期間外']);
+    press(svg, 'ArrowRight');
+    expect(guideX(svg)).toBeCloseTo(x(t(5)), 1);
+    expect(lines(svg)).toEqual([formatDate(t(5)), 'A ￥100', 'B 観測期間外', 'C ￥130']);
+    press(svg, 'ArrowRight');
+    expect(lines(svg)).toEqual([formatDate(t(8)), 'A ￥110', 'B 観測期間外', 'C 観測期間外']);
+    svg.querySelector<SVGGElement>('g[data-series="c"]')!.style.display = 'none';
+    press(svg, 'ArrowLeft');
+    expect(lines(svg)).toEqual([formatDate(t(0)), 'A ￥100', 'B ￥120']);
+    svg.blur();
+  });
+
   it('leaves out stores hidden by the store switches', () => {
     const { svg, x } = chart();
     svg.querySelector<SVGGElement>('g[data-series="b"]')!.style.display = 'none';
@@ -207,5 +261,76 @@ describe('pointer readout on the stock count chart (#76)', () => {
     const bg = svg.querySelector('.eph-readout-bg')!;
     const top = Number(/translate\([\d.]+ ([\d.]+)\)/.exec(svg.querySelector('.eph-readout-label')!.getAttribute('transform')!)![1]);
     expect(top + Number(bg.getAttribute('height'))).toBeLessThanOrEqual(110);
+  });
+});
+
+describe('linked price and stock readouts (#144, #145, #149)', () => {
+  const change = new Date(2026, 10, 24, 12).getTime();
+  const start = change - 80 * D;
+  const end = change + 10 * D;
+  function charts() {
+    const box = document.createElement('div');
+    box.className = 'chart-box';
+    const stockBox = document.createElement('div');
+    const price = onPage(buildComparisonChart(document, [
+      { id: 'a', label: 'A', start, end, points: [[start, 'exact', 1375, 1375], [change, 'exact', 683, 683]], presence: [[start, 1]] },
+      { id: 'b', label: 'B', start, end: change, points: [[start, 'exact', 700, 700], [change - D, 'exact', 500, 500]], presence: [[start, 1]] },
+    ], { width: 320, height: 220, currency: 'GBP' }));
+    const stock = onPage(buildInventoryChart(document, [
+      { id: 'a', label: 'A', index: 0, points: [[start, 5], [change - 2 * D, null], [change, 10]], start, end },
+    ], { width: 320, height: 110 }));
+    stockBox.append(stock);
+    box.append(price, stockBox);
+    document.body.append(box);
+    const [first, last] = [...price.querySelectorAll<SVGCircleElement>('g[data-series="a"] circle.eph-dot')];
+    return { price, stock, box, x: scaleFrom(first!, start, last!, change) };
+  }
+
+  it('reads November 23 on a 320px chart without borrowing the November 24 price or count', () => {
+    const { price, stock, x } = charts();
+    expect(x(change) - x(change - D)).toBeLessThan(4);
+    pointer(price, 'pointermove', x(change - D));
+    expect(lines(price)).toEqual(['2026-11-23', 'A ' + formatMoney(1375, 'GBP'), 'B ' + formatMoney(500, 'GBP')]);
+    expect(lines(stock)).toEqual(['2026-11-23', '在庫数の記録なし']);
+    expect(markers(stock)).toHaveLength(0);
+    expect(guideX(price)).toBeCloseTo(guideX(stock), 3);
+    pointer(stock, 'pointermove', x(change));
+    expect(lines(price)).toEqual(['2026-11-24', 'A ' + formatMoney(683, 'GBP'), 'B ' + formatMoney(500, 'GBP')]);
+    expect(lines(stock)).toEqual(['2026-11-24', '在庫数 10']);
+    pointer(stock, 'pointermove', x(change + D));
+    expect(lines(price)[2]).toBe('B 観測期間外');
+    pointer(stock, 'pointerleave', x(change + D));
+    expect(lines(price)).toEqual([]);
+    expect(lines(stock)).toEqual([]);
+  });
+
+  it('synchronizes focus, arrow keys and touch, isolated from other panels and replaced SVGs', () => {
+    const { box, stock, price, x } = charts();
+    const other = charts();
+    expect(stock.tabIndex).toBe(0);
+    expect(stock.querySelectorAll('[tabindex]')).toHaveLength(0);
+    stock.focus();
+    expect(lines(stock)[1]).toEqual('在庫数 5');
+    press(stock, 'ArrowRight');
+    expect(lines(stock)).toEqual(['2026-11-24', '在庫数 10']);
+    expect(lines(price)[0]).toEqual(lines(stock)[0]);
+    expect(guideX(price)).toBeCloseTo(guideX(stock), 3);
+    expect(stock.getAttribute('aria-label')).toContain(formatDateTime(change));
+    expect(lines(other.price)).toEqual([]);
+    stock.blur();
+    expect(lines(price)).toEqual([]);
+    pointer(price, 'pointerdown', x(change - D), 'touch');
+    pointer(price, 'pointerleave', x(change - D), 'touch');
+    expect(lines(stock)[0]).toBe('2026-11-23');
+    clearReadouts(box);
+    expect(lines(price)).toEqual([]);
+    expect(lines(stock)).toEqual([]);
+    stock.replaceWith(other.stock);
+    pointer(price, 'pointerdown', x(change), 'touch');
+    expect(lines(other.stock)[1]).toBe('在庫数 10');
+    expect(lines(stock)).toEqual([]);
+    pointer(price, 'pointercancel', x(change), 'touch');
+    expect(lines(other.stock)).toEqual([]);
+    expect(lines(price)).toEqual([]);
   });
 });

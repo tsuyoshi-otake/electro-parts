@@ -50,6 +50,32 @@ function setup(product: ProductFileV1 = longProduct(), extra: Partial<PanelConte
 }
 
 describe('period buttons', () => {
+  it('leads with a compact summary for one store and remembers disclosure choices across redraws (#146, #147)', () => {
+    const f = setup(sampleProduct()); f.draw();
+    const card = f.shadow.querySelector('.body > .stats-col:first-child > .current-price')!;
+    expect(card.querySelector('.hero-value')?.textContent).toContain('￥1,200');
+    expect(card.querySelector('.delta')?.textContent).toContain('+￥50');
+    expect(card.querySelector('.hero-stock')?.textContent).toContain('在庫数 781');
+    expect(card.querySelector('.hero-observation')?.textContent).toContain('最終観測 2026-09-06');
+    const details = (key: string) => f.shadow.querySelector<HTMLDetailsElement>(`details[data-state-key="${key}"]`)!;
+    const keys = ['own-statistics', 'sales-method', 'chart-help'];
+    for (const key of keys) {
+      expect(details(key).open).toBe(false);
+      details(key).open = true;
+    }
+    expect(details('own-statistics').textContent).toContain('直近30日');
+    expect(details('sales-method').textContent).toContain('増加 1 回');
+    expect(details('chart-help').textContent).toContain('左右キー');
+    expect(f.shadow.querySelector('.sales-summary > .sales-heading')?.textContent).toContain('推定販売数');
+    expect(f.shadow.querySelector('.sales-summary > dl dd')?.textContent).toContain('0個');
+    f.press('1ヶ月');
+    for (const key of keys) expect(details(key).open).toBe(true);
+    details('sales-method').querySelector('summary')!.focus();
+    f.draw();
+    for (const key of keys) expect(details(key).open).toBe(true);
+    expect(f.shadow.activeElement).toBe(details('sales-method').querySelector('summary'));
+  });
+
   it('offer the seven periods, each saying what it covers, with the whole record pressed', () => {
     const f = setup(); f.draw();
     expect(f.buttons().map((b) => b.textContent)).toEqual(LABELS);
@@ -80,7 +106,7 @@ describe('period buttons', () => {
     f.press(label);
     expect(f.pressed()).toEqual([label]);
     const text = f.summary();
-    expect(text).toContain(`推定販売数（${formatDate(at(fromDay))}〜${formatDate(at(400))}の在庫数の減少分の合計）`);
+    expect(text).toContain(`推定販売数（${formatDate(at(fromDay))}〜${formatDate(at(400))}）`);
     expect(text).toContain(sold);
     expect(text).toContain(decreases);
     expect(text.includes('増加 1 回（+80個）')).toBe(hasIncrease);
@@ -232,12 +258,12 @@ describe('period and estimate across stores', () => {
 
   it('gives each store with a count its own row, and one note for all', () => {
     const f = compared(); f.draw();
-    const rows = [...f.shadow.querySelectorAll<HTMLElement>('.sales-summary [data-series]')];
+    const rows = [...f.shadow.querySelectorAll<HTMLElement>('.sales-summary dl [data-series]')];
     expect(rows.map((r) => r.dataset['series'])).toEqual(['current', 'example-pair']);
     expect(rows.map((r) => r.querySelector('dt')!.textContent)).toEqual(['Store A（閲覧中）', 'Store B']);
     // The fixture's counts only rise (20 → 781): nothing sold is seen, and the 761 added is said apart.
     expect(rows[0]!.textContent).toContain('0個');
-    expect(rows[0]!.textContent).toContain('在庫数の減少は記録されていません · 増加 1 回（+761個）');
+    expect(f.shadow.querySelector('.sales-summary details [data-series="current"]')?.textContent).toContain('在庫数の減少は記録されていません · 増加 1 回（+761個）');
     expect(f.summary().match(/目安です/g)).toHaveLength(1);
   });
 
@@ -245,7 +271,7 @@ describe('period and estimate across stores', () => {
     const f = compared();
     f.other.offers[0]!.inventory = { semantics: 'not_exposed', points: [], truncated: false, totalPoints: 0 };
     f.draw();
-    expect([...f.shadow.querySelectorAll<HTMLElement>('.sales-summary [data-series]')].map((r) => r.dataset['series'])).toEqual(['current']);
+    expect([...f.shadow.querySelectorAll<HTMLElement>('.sales-summary dl [data-series]')].map((r) => r.dataset['series'])).toEqual(['current']);
   });
 
   it('hides a store row with its lines, and keeps it hidden through a change of period', () => {
@@ -256,6 +282,7 @@ describe('period and estimate across stores', () => {
     const row = (id: string) => f.shadow.querySelector<HTMLElement>(`.sales-summary [data-series="${id}"]`)!;
     expect(row('example-pair').style.display).toBe('none');
     expect(row('current').style.display).toBe('');
+    expect(f.shadow.querySelector<HTMLElement>('.sales-summary details [data-series="example-pair"]')?.style.display).toBe('none');
     f.press('3ヶ月');
     expect(row('example-pair').style.display).toBe('none');
     expect(row('current').style.display).toBe('');
