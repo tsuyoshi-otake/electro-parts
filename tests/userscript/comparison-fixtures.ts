@@ -1,5 +1,5 @@
 import type { ProductRelation, RelatedEntry } from '../../userscript/core/relations.ts';
-import { sampleProduct } from './helpers.ts';
+import { sampleProduct, sampleReady } from './helpers.ts';
 
 export function comparisonFixture() {
   const current = sampleProduct();
@@ -15,6 +15,6 @@ export function comparisonFixture() {
     differences: [], missingEvidence: [], reviewedAt: '2026-09-07', provenance: { method: 'retailer-pages', model: null, originalClassification: null, originalReason: null },
     pricePolicy: { label: '1個・税込', units: [['1個'], ['1個']], offerIds: ['__default__', '__default__'], evidence: 'Both stores sell one unit.', verifiedAt: '2026-09-07' },
   };
-  const entry: RelatedEntry = { relation, sourceIndex: 0, target: relation.products[1], state: { kind: 'ready', product: other, manifest: null, freshness: 'fresh', storedAt: 1, note: null } };
+  const entry: RelatedEntry = { relation, sourceIndex: 0, target: relation.products[1], state: sampleReady(other) };
   return { current, other, segment: current.offers[0]!.segments[0]!, otherSegment, relation, entry };
 }

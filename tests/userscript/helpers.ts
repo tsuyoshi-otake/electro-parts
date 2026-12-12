@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { CONTRACT_VERSION, PRODUCT_PATH_TEMPLATE, type ManifestV1, type ProductFileV1 } from '../../src/publisher/contract.ts';
+import type { LoadState } from '../../userscript/core/dataClient.ts';
+import { observationStatus } from '../../userscript/core/observation.ts';
 import type { HostEnv, HostResponse, StorePageAdapter } from '../../userscript/core/types.ts';
 
 /** In-memory host with a scripted URL → response table and a request log. */
@@ -13,7 +15,7 @@ export interface FakeHost extends HostEnv {
   clock: number;
 }
 
-export function fakeHost(clock = 1_800_000_000_000): FakeHost {
+export function fakeHost(clock = T1): FakeHost {
   const host: FakeHost = {
     routes: new Map(),
     requests: [],
@@ -134,6 +136,15 @@ export function sampleProduct(overrides: Partial<ProductFileV1> = {}): ProductFi
     caveats: [],
     ...overrides,
   };
+}
+
+/** Render an observation at its own timestamp unless the test supplies an explicit clock. */
+export function sampleReady(product: ProductFileV1, now = product.observation.latestObservedAt ?? T1): Extract<LoadState, { kind: 'ready' }> {
+  const manifest = sampleManifest({
+    storeId: product.storeId, datasetVersion: product.datasetVersion,
+    observation: { ...product.observation, latestCoverageId: 'all' },
+  });
+  return { kind: 'ready', product, manifest, freshness: 'fresh', storedAt: now, note: null, observationStatus: observationStatus(manifest, product, now) };
 }
 
 export function json(body: unknown): HostResponse {

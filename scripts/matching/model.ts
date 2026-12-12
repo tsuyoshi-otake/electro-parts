@@ -74,15 +74,7 @@ export const usefulCode = (code: string): boolean => code.length >= 4 && /\d/.te
  * order of strength; each tier searches with the stored codes and every earlier tier.
  */
 export function discover(left: readonly Listing[], right: readonly Listing[], ...tiers: ExtraKeys[]): Candidate[] {
-  const candidates = match(left, right, p => p.codes);
-  // A pair the stored codes or an earlier tier already find keeps exactly those keys; a later tier only adds pairs.
-  for (let i = 0; i < tiers.length; i++) {
-    const earlier = tiers.slice(0, i + 1);
-    for (const c of match(left, right, p => [...p.codes, ...earlier.flatMap(keys => keys(p))]).values()) {
-      if (!candidates.has(c.id)) candidates.set(c.id, { ...c, derived: true, fingerprint: hash(c.fingerprint + JSON.stringify([...c.codes].sort())) });
-    }
-  }
-  return [...candidates.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return discoverGroups([left, right], tiers);
 }
 
 /**
@@ -93,24 +85,57 @@ const makerClaim = (p: Listing): string => p.storeId === 'switch-science' && p.m
 /** Missing manufacturer is reviewable; contradictory known makers are not. */
 export const compatibleMakers = (p: Listing, q: Listing): boolean => !makerClaim(p) || !makerClaim(q) || normalizeCode(makerClaim(p)) === normalizeCode(makerClaim(q));
 
-function match(left: readonly Listing[], right: readonly Listing[], keys: (p: Listing) => readonly string[]): Map<string, Candidate> {
-  const index = new Map<string, Listing[]>();
-  for (const p of right) for (const code of new Set(keys(p))) {
-    if (!usefulCode(code)) continue;
-    const group = index.get(code) ?? []; group.push(p); index.set(code, group);
-  }
+interface DiscoveryRow {
+  listing: Listing;
+  keys: Set<string>;
+  digest?: string;
+}
+
+/**
+ * Walk the groups backwards so each row probes the later stores in its own
+ * key order. That is the original left-hand evidence order, even if the
+ * other listing has the same codes in reverse. All caches are per call.
+ */
+function discoverGroups(groups: readonly (readonly Listing[])[], tiers: readonly ExtraKeys[]): Candidate[] {
+  const rows = groups.map(group => group.map((listing): DiscoveryRow => ({
+    listing, keys: new Set(listing.codes.filter(usefulCode)),
+  })));
+  const digest = (row: DiscoveryRow) => row.digest ??= fingerprint(row.listing);
   const candidates = new Map<string, Candidate>();
-  for (const p of left) for (const code of new Set(keys(p))) {
-    if (!usefulCode(code)) continue;
-    for (const q of index.get(code) ?? []) {
-      if (p.storeId === q.storeId || !compatibleMakers(p, q)) continue;
-      const id = pairId(p, q);
-      const existing = candidates.get(id);
-      if (existing) existing.codes.push(code);
-      else candidates.set(id, { id, products: [p, q], codes: [code], fingerprint: hash(fingerprint(p) + fingerprint(q)) });
+  for (const tier of [undefined, ...tiers]) {
+    const index = new Map<string, DiscoveryRow[]>();
+    const added = new Map<string, Candidate>();
+    for (let i = rows.length - 1; i >= 0; i--) {
+      const group = rows[i]!;
+      for (const left of group) {
+        const p = left.listing;
+        if (tier) for (const code of tier(p)) if (usefulCode(code)) left.keys.add(code);
+        for (const code of left.keys) for (const right of index.get(code) ?? []) {
+          const q = right.listing;
+          if (p.storeId === q.storeId || !compatibleMakers(p, q)) continue;
+          const id = pairId(p, q);
+          if (candidates.has(id)) continue; // A stronger tier already supplied all the evidence for this pair.
+          const existing = added.get(id);
+          if (existing) existing.codes.push(code);
+          else added.set(id, { id, products: [p, q], codes: [code], fingerprint: hash(digest(left) + digest(right)) });
+        }
+      }
+      // Index a store only after all its rows have probed the other stores.
+      if (i > 0) for (const row of group) for (const code of row.keys) {
+        const block = index.get(code);
+        if (block) block.push(row);
+        else index.set(code, [row]);
+      }
+    }
+    for (const candidate of added.values()) {
+      if (tier) {
+        candidate.derived = true;
+        candidate.fingerprint = hash(candidate.fingerprint + JSON.stringify([...candidate.codes].sort()));
+      }
+      candidates.set(candidate.id, candidate);
     }
   }
-  return candidates;
+  return [...candidates.values()].sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 /** Stores in first-source order; pair orientation follows it. */
@@ -156,14 +181,9 @@ export function assertCatalog(catalog: Catalog): void {
   }
 }
 
-/** Each store is indexed once. Earlier sources retain their historical pair orientation. */
+/** Group once in first-source order, including any later supplements in their original store. */
 export function discoverCatalog(catalog: Catalog, ...tiers: ExtraKeys[]): Candidate[] {
-  const previous: Listing[] = [];
-  const result: Candidate[] = [];
-  for (const storeId of catalogStores(catalog)) {
-    const current = catalog.listings.filter(p => p.storeId === storeId);
-    result.push(...discover(previous, current, ...tiers));
-    previous.push(...current);
-  }
-  return result.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const groups = new Map<string, Listing[]>(catalogStores(catalog).map(id => [id, []]));
+  for (const p of catalog.listings) groups.get(p.storeId)?.push(p);
+  return discoverGroups([...groups.values()], tiers);
 }

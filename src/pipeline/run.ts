@@ -193,8 +193,8 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
           report.warnings.push(...structural.warnings.map((w) => `validate: ${w.code} ${w.message}`));
           if (!isImportable(structural)) throw new Quarantine('validate', structural);
           const snapshot = adapter.normalize(collected.raw, collected.rawSha256);
-          const previousSummary = latestSnapshotSummary(working, config.storeId);
-          const sanity = sanityCheck(snapshot, previousSummary, config.sanity);
+          const previousSummary = latestSnapshotSummary(working, config.storeId, adapter.capabilities);
+          const sanity = sanityCheck(snapshot, previousSummary, config.sanity, adapter.capabilities);
           Object.assign(d, sanity.metrics);
           d['sanityErrors'] = sanity.errors.length;
           d['comparedWith'] = previousSummary?.observedAt ?? null;
@@ -228,7 +228,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         });
         outcome = stats.status === 'already_imported' ? 'unchanged' : 'published';
         await runStage(report, 'compact', now, (d) => {
-          const c = compactInventory(working, { retentionDays: config.inventory.retentionDays, now });
+          const c = compactInventory(working, { storeId: config.storeId, retentionDays: config.inventory.retentionDays, now });
           Object.assign(d, c);
         });
       }

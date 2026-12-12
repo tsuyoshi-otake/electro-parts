@@ -66,6 +66,10 @@ on:
         description: 'Rebuild and deploy the site from the published history: no crawl, no import, no new observation'
         type: boolean
         default: false
+      recovery_plan:
+        description: 'Optional reviewed plan name from data/recovery (without .json). Requires republish and no other import options.'
+        type: string
+        default: ''
 
 permissions: {}
 
@@ -115,10 +119,17 @@ jobs:
           BOOTSTRAP: ${{ inputs.bootstrap }}
           REPUBLISH: ${{ inputs.republish }}
           REIMPORT: ${{ inputs.reimport_snapshot_from_run }}
+          RECOVERY: ${{ inputs.recovery_plan }}
           EVENT_NAME: ${{ github.event_name }}
           EVENT_CRON: ${{ github.event.schedule }}
         run: |
           set -uo pipefail
+          if [[ -n "${RECOVERY:-}" ]]; then
+            if [[ ! "$RECOVERY" =~ ^[a-z0-9-]+$ || ! -f "data/recovery/$RECOVERY.json" || "${REPUBLISH:-}" != true || "${BOOTSTRAP:-}" == true || -n "${REIMPORT:-}${OBSERVE:-}" ]]; then
+              echo "::error::recovery needs a checked-in plan and republish alone"
+              exit 1
+            fi
+          fi
           # Which stores this run observes comes from each store's
           # observation.cadence, never from store names here: a schedule takes
           # the stores that declare its cadence, a manual run with no stores
@@ -327,6 +338,29 @@ jobs:
           merge-multiple: true
           path: collected
 
+      # Seed the serial republish from one verified, all-or-nothing replay.
+      # No change to normal scheduled runs or the permanent sanity thresholds.
+      - name: Replay reviewed quarantined observations
+        if: inputs.recovery_plan != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY: ${{ inputs.recovery_plan }}
+        run: |
+          set -euo pipefail
+          plan="data/recovery/$RECOVERY.json"
+          store=$(jq -er '.storeId' "$plan")
+          [[ "$store" =~ ^[a-z0-9-]+$ && " $STORES " == *" $store "* ]]
+          inputs="$RUNNER_TEMP/recovery"
+          mkdir "$inputs"
+          for id in $(jq -er '.snapshots[].runId' "$plan"); do
+            [[ "$id" =~ ^[1-9][0-9]*$ ]]
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "snapshot-$store-$id" --dir "$inputs/$id"
+            files=("$inputs/$id/$store-"*.json.gz)
+            [[ "${#files[@]}" == 1 && -f "${files[0]}" ]]
+            mv "${files[0]}" "$inputs/$id.json.gz"
+          done
+          node --import tsx scripts/recover-quarantine.ts --plan "$plan" --snapshots "$inputs" --out site/state
+
       - name: Run the pipeline for every store
         id: pipeline
         env:
@@ -531,7 +565,7 @@ jobs:
     needs: publish
     # `always()`: one store failing must not keep the stores that did run off
     # Pages. The gate has already refused any site that is missing a store.
-    if: always() && needs.publish.outputs.publishable == 'true' && inputs.dry_run != true
+    if: always() && needs.publish.outputs.publishable == 'true' && inputs.dry_run != true && (inputs.recovery_plan == '' || needs.publish.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -24,7 +24,7 @@ import {
 import { sanityCheck, summarizeForSanity } from '../../src/core/sanity.ts';
 import { computeSegmentStats, windowStats } from '../../src/core/stats.ts';
 import { isValidEpochMs, normalizeUtcIso, parseUtcMs, toUtcIso } from '../../src/core/time.ts';
-import { quote, syntheticSnapshot } from '../helpers/synthetic.ts';
+import { quote, syntheticSnapshot, SYNTHETIC_CAPABILITIES } from '../helpers/synthetic.ts';
 
 /**
  * Boundary tests for the store-neutral guards. Each case pins one edge that
@@ -188,6 +188,45 @@ describe('sanity', () => {
     expect(r.errors.map((e) => e.code)).toEqual(['sanity.price_change_ratio']);
     expect(r.errors[0]?.message).toBe('4/10 common products changed price (40.0%)');
     expect(r.metrics['priceChangeRatio']).toBe(0.4);
+  });
+  it('counts selling-price changes even with a stable reference and ignores reference-only changes', () => {
+    const withPrices = (selling: number, reference: number) => syntheticSnapshot('2026-02-01T00:00:00Z', [
+      { id: 'a', quotes: [quote(reference, null, { quoteKind: 'compare_at' }), quote(selling)] },
+    ]);
+    const previous = summarizeForSanity(withPrices(100, 120));
+    const refOnly = sanityCheck(withPrices(100, 130), previous);
+    expect(refOnly.metrics['primaryPriceChanges']).toBe(0);
+    expect(refOnly.errors).toEqual([]);
+    const sale = sanityCheck(withPrices(80, 120), previous);
+    expect(sale.metrics['primaryPriceChanges']).toBe(1);
+    expect(sale.errors.map((e) => e.code)).toEqual(['sanity.price_change_ratio']);
+  });
+  it('uses the same primary selling quote for price changes and the unavailable threshold', () => {
+    const make = (amount: number | null) => syntheticSnapshot('2026-02-01T00:00:00Z', [
+      { id: 'a', offers: [
+        { offerId: 'z', price: 12 },
+        { offerId: 'a', quotes: [
+          quote(120, null, { quoteKind: 'compare_at' }),
+          quote(95, null, { taxTreatment: 'tax_excluded' }),
+          quote(amount),
+        ] },
+      ] },
+    ]);
+    const caps = SYNTHETIC_CAPABILITIES;
+    const previous = summarizeForSanity(make(100), caps);
+    const check = sanityCheck(make(null), previous, undefined, caps);
+    expect(check.metrics).toMatchObject({ unavailablePriceCount: 1, primaryPriceChanges: 1 });
+    expect(check.errors.map(e => e.code)).toEqual(['sanity.unavailable_price_ratio', 'sanity.price_change_ratio']);
+    const reference = { ...caps, primaryQuote: { ...caps.primaryQuote, quoteKind: 'compare_at' as const } };
+    expect(sanityCheck(make(null), summarizeForSanity(make(100), reference), undefined, reference).errors).toEqual([]);
+  });
+  it('retains a selling price ahead of a reference if no tax treatment matches the store default', () => {
+    const snapshot = syntheticSnapshot('2026-02-01T00:00:00Z', [
+      { id: 'p', quotes: [quote(120, null, { quoteKind: 'compare_at' }), quote(90, null, { taxTreatment: 'unknown' })] },
+    ]);
+    expect(summarizeForSanity(snapshot, SYNTHETIC_CAPABILITIES).primaryPriceByProduct.get('p')).toBe(
+      ['selling', 'unknown', 'JPY', String.fromCharCode(1)].join(String.fromCharCode(0)) + '|exact:90:90',
+    );
   });
   it('summary picks the smallest offer id and basis key deterministically', () => {
     const s = syntheticSnapshot('2026-02-01T00:00:00Z', [

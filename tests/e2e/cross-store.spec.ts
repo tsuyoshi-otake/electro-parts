@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { E2E_SITE_DIR } from './global-setup.ts';
 import { PRODUCT_RELATIONS } from '../../userscript/adapters/productRelations.ts';
-import { sampleManifest, sampleProduct } from '../userscript/helpers.ts';
+import { sampleManifest, sampleProduct, T1 } from '../userscript/helpers.ts';
 
 const relation = PRODUCT_RELATIONS.find((r) => r.id === 'a117209-s6262')!;
 const panel = (page: Page) => page.locator('#electronics-price-history-root');
@@ -16,6 +16,7 @@ const offerCurrency = (storeId: string): string => storeId === 'pimoroni' ? 'GBP
  * `body` replaces the saved-page stand-in of the viewed store when its adapter needs more than the default markup.
  */
 async function setup(page: Page, source: 0 | 1, failure = false, selected = relation, adjust?: (p: ReturnType<typeof sampleProduct>) => void, body?: string) {
+  await page.clock.setFixedTime(new Date(T1));
   const requests: string[] = [];
   const currentRef = selected.products[source];
   const refs = new Map(PRODUCT_RELATIONS.filter(r => r.products.some(p => p.storeId === currentRef.storeId && p.pageKey === currentRef.pageKey))
@@ -50,7 +51,7 @@ async function setup(page: Page, source: 0 | 1, failure = false, selected = rela
     const url = route.request().url();
     // The daily rate for the USD row is its own request, outside the history load counts.
     if (new URL(url).hostname === 'open.er-api.com') {
-      const last = Math.floor(Date.now() / 1000) - 3600;
+      const last = Math.floor(T1 / 1000) - 3600;
       await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
         body: JSON.stringify({ result: 'success', base_code: 'USD', time_last_update_unix: last, time_next_update_unix: last + 86400, rates: { USD: 1, JPY: 150, GBP: 0.75 } }) });
       return;

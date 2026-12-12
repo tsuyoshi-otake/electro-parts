@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { StoreCapabilities } from '../core/capabilities.ts';
 import { sha256Hex, canonicalJson } from '../core/hash.ts';
 import { stateAt, type ChangePoint } from '../core/history.ts';
@@ -38,24 +39,45 @@ export interface StoreDataset {
 
 export const DEFAULT_INVENTORY_POINT_LIMIT = 730;
 /** Bump whenever unchanged history/config would produce meaningfully different payloads. */
-export const DATASET_GENERATOR_VERSION = 1;
+export const DATASET_GENERATOR_VERSION = 2;
 
 const DAY_MS = 86_400_000;
+
+function publishedInventory(offer: OfferHistory, limit: number) {
+  const points = offer.inventory;
+  return points.length > limit ? points.slice(points.length - limit) : points;
+}
+
+/** Retention can change inventory without changing a single run. Hash only
+ * the published tail and its total, in the reader's external-key order. */
+function inventoryDigest(products: readonly ProductHistory[], limit: number): string {
+  const hash = createHash('sha256');
+  for (const product of products) {
+    for (const offer of product.offers) {
+      if (!offer.inventory.length) continue;
+      hash.update(JSON.stringify([product.externalProductId, offer.externalOfferId, offer.inventory.length, publishedInventory(offer, limit)]));
+    }
+  }
+  return hash.digest('hex');
+}
 
 /**
  * Identifies one publication. Imported runs and output-semantic inputs are
  * included, while timestamps that do not affect payload meaning are excluded.
  */
 export function datasetVersionOf(
-  history: Pick<StoreHistory, 'storeId' | 'runs'>,
+  history: StoreHistory,
   options: Omit<GenerateOptions, 'generatedAt'> = { sqliteSchemaVersion: 0, sourceSchemaVersion: null },
 ): string {
   const runs = history.runs.map((r) => [r.observedAt, r.normalizedHash]);
+  const inventoryPointLimit = options.inventoryPointLimit ?? DEFAULT_INVENTORY_POINT_LIMIT;
   const output = {
     generator: DATASET_GENERATOR_VERSION,
     sqliteSchemaVersion: options.sqliteSchemaVersion,
     sourceSchemaVersion: options.sourceSchemaVersion,
-    inventoryPointLimit: options.inventoryPointLimit ?? DEFAULT_INVENTORY_POINT_LIMIT,
+    inventoryPointLimit,
+    inventory: inventoryDigest(history.products, inventoryPointLimit),
+    capabilities: history.capabilities,
     observationCadence: options.observationCadence ?? 'monthly',
   };
   return sha256Hex(canonicalJson({ contract: CONTRACT_VERSION, storeId: history.storeId, runs, output })).slice(0, 16);
@@ -160,14 +182,32 @@ function presenceV1(series: readonly ChangePoint<boolean>[]): PresencePointV1[] 
   return series.map((p) => [p.t, p.state ? 1 : 0]);
 }
 
+/** Child presence is recorded only when the parent is present. Merge both
+ * changes at a timestamp before emitting a transition, including on relist. */
+function intersectPresence(parent: ChangePoint<boolean>[], child: ChangePoint<boolean>[]): ChangePoint<boolean>[] {
+  if (parent.length === 1 && parent[0]!.state && parent[0]!.t <= (child[0]?.t ?? Infinity)) return child;
+  const result: ChangePoint<boolean>[] = [];
+  let i = 0, j = 0;
+  let parentListed = false, childListed = false, listed = false;
+  while (i < parent.length || j < child.length) {
+    const t = Math.min(parent[i]?.t ?? Infinity, child[j]?.t ?? Infinity);
+    if (parent[i]?.t === t) parentListed = parent[i++]!.state;
+    if (child[j]?.t === t) childListed = child[j++]!.state;
+    if (listed === (parentListed && childListed)) continue;
+    listed = parentListed && childListed;
+    result.push({ t, state: listed });
+  }
+  return result;
+}
+
 function priceValue(p: PricePoint): PriceValueV1 {
   return { state: p.state, minAmountMinor: p.minAmountMinor, maxAmountMinor: p.maxAmountMinor };
 }
 
-function segmentStats(basis: BasisHistory, latestObservedAt: number): SegmentStatsV1 {
+function segmentStats(basis: BasisHistory, presence: ChangePoint<boolean>[], latestObservedAt: number): SegmentStatsV1 {
   const stats = computeSegmentStats(basis.prices);
   if (stats === null) throw new Error(`price basis ${basis.priceBasisId} has no price points`);
-  const window = (days: number) => windowStats(basis.prices, basis.presence, latestObservedAt - days * DAY_MS, latestObservedAt);
+  const window = (days: number) => windowStats(basis.prices, presence, latestObservedAt - days * DAY_MS, latestObservedAt);
   return {
     current: priceValue(stats.current),
     currentSinceAt: stats.currentSinceAt,
@@ -198,17 +238,21 @@ export function primarySegmentIndex(bases: readonly BasisHistory[], capabilities
   return best;
 }
 
-function offerV1(offer: OfferHistory, ctx: ProductContext): OfferV1 {
+function offerV1(offer: OfferHistory, productPresence: ProductHistory['presence'], ctx: ProductContext): OfferV1 {
   const primary = primarySegmentIndex(offer.bases, ctx.capabilities, ctx.latestObservedAt);
-  const segments: SegmentV1[] = offer.bases.map((b, i) => ({
-    basis: b.basis,
-    primary: i === primary,
-    presence: presenceV1(b.presence),
-    points: b.prices.map((p) => [p.t, p.state.state, p.state.minAmountMinor, p.state.maxAmountMinor]),
-    stats: segmentStats(b, ctx.latestObservedAt),
-  }));
+  const listed = intersectPresence(productPresence, offer.presence);
+  const segments = offer.bases.map((b, i): SegmentV1 => {
+    const presence = intersectPresence(listed, b.presence);
+    return {
+      basis: b.basis,
+      primary: i === primary,
+      presence: presenceV1(presence),
+      points: b.prices.map((p) => [p.t, p.state.state, p.state.minAmountMinor, p.state.maxAmountMinor]),
+      stats: segmentStats(b, presence, ctx.latestObservedAt),
+    };
+  });
   const inventoryTotal = offer.inventory.length;
-  const kept = inventoryTotal > ctx.inventoryPointLimit ? offer.inventory.slice(inventoryTotal - ctx.inventoryPointLimit) : offer.inventory;
+  const kept = publishedInventory(offer, ctx.inventoryPointLimit);
   const semantics =
     [...offer.availability].reverse().find((a) => a.state.quantitySemantics !== 'unknown')?.state.quantitySemantics ??
     ctx.capabilities.inventoryQuantitySemantics;
@@ -266,7 +310,7 @@ function generateProductFile(product: ProductHistory, ctx: ProductContext): Prod
         canonicalUrl: lastMeta.state.canonicalUrl,
       },
     },
-    offers: product.offers.map((o) => offerV1(o, ctx)),
+    offers: product.offers.map((o) => offerV1(o, product.presence, ctx)),
     caveats,
   };
 }

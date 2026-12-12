@@ -55,4 +55,66 @@ describe('sanity summary reconstructed from the database', () => {
     expect(s.primaryPriceByProduct).toEqual(summarizeForSanity(d3).primaryPriceByProduct);
     db.close();
   });
+
+  it('uses only listed offers and bases and carries an unchanged price across a gap', () => {
+    const db = openInMemory();
+    try {
+      migrate(db);
+      const active = [quote(120, null, { quoteKind: 'compare_at' }), quote(110, 'bag'), quote(90, 'each')];
+      const older = syntheticSnapshot(day(0), [
+        { id: 'a', offers: [{ offerId: 'a', price: 10 }, { offerId: 'b', quotes: [quote(20, null), ...active] }] },
+        { id: 'gone', price: 30 },
+      ]);
+      const latest = syntheticSnapshot(day(2), [
+        { id: 'a', offers: [{ offerId: 'z', price: 40 }, { offerId: 'b', quotes: active }] },
+        { id: 'empty', offers: [{ offerId: 'a', quotes: [] }, { offerId: 'b', price: 50 }] },
+        { id: 'range', price: [70, 80] },
+        { id: 'unknown', price: null },
+      ]);
+      const options = { capabilities: SYNTHETIC_CAPABILITIES };
+      importSnapshot(db, older, options);
+      importSnapshot(db, latest, options);
+      importSnapshot(db, syntheticSnapshot(day(1), [{ id: 'gone' }]), options);
+      importSnapshot(db, syntheticSnapshot(day(3), [{ id: 'a', price: 999 }], { storeId: 'other' }), options);
+      const summary = latestSnapshotSummary(db, latest.storeId)!;
+      expect(summary).toEqual(summarizeForSanity(latest, options.capabilities));
+      expect(summary.itemCount).toBe(4);
+      expect(summary.primaryPriceByProduct.get('a')).toBe(
+        ['selling', 'tax_included', 'JPY', 'bag'].join(String.fromCharCode(0)) + '|exact:110:110',
+      );
+      expect(summary.primaryPriceByProduct.has('empty')).toBe(false);
+      expect(summary.primaryPriceByProduct.has('gone')).toBe(false);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('selects the same primary policy on both sides, including after a policy change', () => {
+    const db = openInMemory();
+    try {
+      migrate(db);
+      const snapshot = (d: number, selling: number, reference: number) => syntheticSnapshot(day(d), [
+        { id: 'a', quotes: [
+          quote(reference, null, { quoteKind: 'compare_at' }),
+          quote(75, null, { taxTreatment: 'tax_excluded' }),
+          quote(selling),
+        ] },
+      ]);
+      const caps = SYNTHETIC_CAPABILITIES;
+      const first = snapshot(0, 100, 120);
+      importSnapshot(db, first, { capabilities: caps });
+      const fromDb = latestSnapshotSummary(db, first.storeId)!;
+      expect(fromDb).toEqual(summarizeForSanity(first, caps));
+      expect(sanityCheck(snapshot(1, 100, 130), fromDb, undefined, caps).errors).toEqual([]);
+      const changed = sanityCheck(snapshot(1, 80, 120), fromDb, undefined, caps);
+      expect(changed.errors.map(e => e.code)).toEqual(['sanity.price_change_ratio']);
+      const nextPolicy = { ...caps, primaryQuote: { ...caps.primaryQuote, taxTreatment: 'tax_excluded' as const } };
+      const withNextPolicy = latestSnapshotSummary(db, first.storeId, nextPolicy)!;
+      expect(withNextPolicy).toEqual(summarizeForSanity(first, nextPolicy));
+      expect(withNextPolicy.primaryPriceByProduct.get('a')).toContain('|exact:75:75');
+      expect(sanityCheck(snapshot(1, 80, 120), withNextPolicy, undefined, nextPolicy).errors).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
 });

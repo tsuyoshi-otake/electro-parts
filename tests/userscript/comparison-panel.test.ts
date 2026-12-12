@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderPanel, type PanelContext } from '../../userscript/ui/panel.ts';
 import { buildComparisonChart } from '../../userscript/ui/chart.ts';
 import { comparisonFixture } from './comparison-fixtures.ts';
+import { sampleReady } from './helpers.ts';
 import { renderRelatedGroups } from '../../userscript/ui/related.ts';
 import { PRODUCT_RELATIONS } from '../../userscript/adapters/productRelations.ts';
 import { relatedEntries } from '../../userscript/core/relations.ts';
@@ -12,7 +13,7 @@ function setup() {
   const f = comparisonFixture();
   const ctx: PanelContext = { doc: document, dataBaseUrl: 'https://data.example.test', lazyChart: false, theme: 'light', onThemeChange: () => undefined,
     related: [f.entry], storeLabel: (id) => id === 'teststore' ? 'Store A' : 'Store B' };
-  const draw = () => renderPanel(ctx, shadow, { kind: 'ready', product: f.current, manifest: null, freshness: 'fresh', storedAt: 1, note: null }, null, () => undefined);
+  const draw = () => renderPanel(ctx, shadow, sampleReady(f.current), null, () => undefined);
   return { ...f, shadow, ctx, draw, text: () => shadow.querySelector('section')!.textContent! };
 }
 
@@ -42,6 +43,45 @@ describe('cross-store comparison panel', () => {
     f.draw();
     expect(f.text()).toContain('￥1,200');
     expect(f.text()).not.toContain('￥100');
+  });
+
+  it('labels a retired price basis separately from its still-listed offer (#130)', () => {
+    const f = setup();
+    f.segment.presence.push([f.current.product.lastSeenAt, 0]);
+    f.draw();
+    expect(f.shadow.querySelector('.badge')?.textContent).toContain('価格条件は未掲載');
+    expect(f.shadow.querySelector('.current-price')?.textContent).toContain('掲載時の記録価格');
+    expect(f.shadow.querySelector('.current-price')?.textContent).not.toMatch(/最終観測|観測時の在庫/);
+    expect(f.text()).not.toMatch(/現在掲載中|最新の在庫表示|記録価格差/);
+  });
+
+  it('starts the displayed price duration again on relisting even at an unchanged price (#130)', () => {
+    const f = setup();
+    const first = f.current.product.firstSeenAt;
+    const latest = f.current.product.lastSeenAt;
+    f.segment.presence = [[first, 1], [first + 86_400_000, 0], [latest, 1]];
+    f.segment.points = [[first, 'exact', 1200, 1200]];
+    f.segment.stats.currentSinceAt = first;
+    f.segment.stats.previousDistinct = null;
+    f.draw();
+    expect(f.shadow.querySelector('.current-price .hero-meta')?.textContent).toBe('2026-09-06 から');
+  });
+
+  it('never borrows the active variant’s date, stock or comparison for a reviewed retired variant (#130)', () => {
+    const f = setup();
+    const old = structuredClone(f.other.offers[0]!);
+    old.externalOfferId = 'retired';
+    old.sku = 'OLD';
+    old.presence.push([f.other.product.lastSeenAt, 0]);
+    old.segments[0]!.stats.currentSinceAt = f.other.product.firstSeenAt;
+    f.other.offers.push(old);
+    f.entry.target.offer = { id: old.externalOfferId, sku: old.sku, name: 'old' };
+    f.draw();
+    const price = f.shadow.querySelector('.store-price')!;
+    expect(price.textContent).toContain('最新の観測では未掲載');
+    expect(price.textContent).toContain('価格記録 2026-08-02');
+    expect(price.textContent).not.toMatch(/最終観測|観測時の在庫|記録価格差/);
+    expect(f.shadow.querySelector('.eph-comparison-chart')).toBeNull();
   });
 
   it('shows reviewed family differences in the current-to-other direction on both stores', () => {
@@ -187,7 +227,7 @@ describe('cross-store comparison panel', () => {
     if (kind === 'unresolved') f.relation.kind = 'unresolved';
     if (kind === 'unit') f.relation.pricePolicy = null;
     if (kind === 'error') f.entry.state = { kind: 'error', message: 'offline' };
-    if (kind === 'missing') f.entry.state = { kind: 'missing', manifest: null, freshness: 'fresh' };
+    if (kind === 'missing') f.entry.state = { kind: 'missing', manifest: null, freshness: 'fresh', observationStatus: 'unconfirmed' };
     if (kind === 'loading') f.entry.state = { kind: 'loading' };
     f.draw();
     expect(f.text()).toContain('￥1,200'); expect(f.shadow.querySelector('svg')).not.toBeNull();

@@ -70,12 +70,17 @@ export class SeriesAccess<S> {
 
   /**
    * Inserts an observation. `runs` are the ascending times in which the
-   * entity was observed, excluding `obs.t`. Returns the applied plan together
+   * entity was observed, excluding `obs.t`. 'append' guarantees that the
+   * observation is strictly newer than every stored run for its store.
+   * No later observation can restore a previous state in that case.
+   * Returns the applied plan together
    * with the window it was computed from (callers may derive extra columns).
    */
-  insert(key: SeriesKey, obs: ChangePoint<S>, runs: readonly number[]): { plan: InsertPlan<S>; window: SeriesWindow<S> } {
-    const window = this.window(key, obs.t);
-    const plan = planInsert(window, obs, runs, this.spec.equal, this.spec.initial);
+  insert(key: SeriesKey, obs: ChangePoint<S>, runs: readonly number[] | 'append'): { plan: InsertPlan<S>; window: SeriesWindow<S> } {
+    const window = runs === 'append'
+      ? { existing: undefined, prev: this.toPoint(this.selectPrev.get(...key, obs.t)), next: undefined }
+      : this.window(key, obs.t);
+    const plan = planInsert(window, obs, runs === 'append' ? [] : runs, this.spec.equal, this.spec.initial);
     this.apply(key, plan);
     return { plan, window };
   }

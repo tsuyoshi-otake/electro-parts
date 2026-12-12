@@ -75,6 +75,17 @@ export interface ComparisonSeries {
   end: number;
 }
 
+/** Presence is effective at the observation itself, including an unlisting at the right edge. */
+function listedAt(presence: readonly PresencePointV1[], t: number): boolean {
+  let lo = 0, hi = presence.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (presence[mid]![0] <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return presence[lo - 1]?.[1] === 1;
+}
+
 /** Shared axes, but each series stops at its own last observation. No invented tail. */
 export function buildComparisonChart(doc: Document, series: readonly ComparisonSeries[], options: Pick<ChartOptions, 'width' | 'height' | 'currency'>): SVGSVGElement {
   const { width, height, currency } = options;
@@ -86,7 +97,16 @@ export function buildComparisonChart(doc: Document, series: readonly ComparisonS
   const plotW = width - PAD.left - PAD.right;
   const plotH = height - PAD.top - PAD.bottom;
   const x = (t: number) => PAD.left + plotW * (0.02 + 0.96 * (t - start) / span);
-  const prepared = series.map((s) => ({ ...s, intervals: pricedIntervals(s.points, s.presence, s.end).filter((iv) => iv.to >= s.start) }));
+  const prepared = series.map((s) => {
+    const intervals = pricedIntervals(s.points, s.presence, s.end).filter((iv) => iv.to > s.start);
+    // A relisting on the last day with the same price has neither a price
+    // change point nor a positive-length interval. Mark that observation only.
+    const last = s.points.at(-1);
+    const listing = s.presence.at(-1);
+    const points = last && last[0] < s.end && listing?.[0] === s.end && listing[1] === 1
+      ? [...s.points, [s.end, last[1], last[2], last[3]] as PricePointV1] : s.points;
+    return { ...s, intervals, points };
+  });
   let lo = Infinity;
   let hi = -Infinity;
   for (const s of prepared) {
@@ -140,9 +160,7 @@ export function buildComparisonChart(doc: Document, series: readonly ComparisonS
     // interval, but its vertical step still belongs to the history. Do not
     // invent a horizontal tail or bridge an absent interval to that point.
     const endpoint = s.points.find((p) => p[0] === s.end);
-    let endpointPresent = false;
-    for (const [at, present] of s.presence) { if (at > s.end) break; endpointPresent = present === 1; }
-    if (lastTo === s.end && endpointPresent && endpoint && endpoint[1] !== 'unavailable' && endpoint[2] !== null) line += `V${y(endpoint[2]).toFixed(1)}`;
+    if (lastTo === s.end && listedAt(s.presence, s.end) && endpoint && endpoint[1] !== 'unavailable' && endpoint[2] !== null) line += `V${y(endpoint[2]).toFixed(1)}`;
     if (band) group.appendChild(el(doc, 'path', { d: band, class: 'eph-band' }));
     if (line) group.appendChild(el(doc, 'path', { d: line, class: 'eph-line', fill: 'none' }));
     for (const p of s.points) {
@@ -158,7 +176,7 @@ export function buildComparisonChart(doc: Document, series: readonly ComparisonS
     width, height, left: PAD.left, right: width - PAD.right, top: PAD.top, bottom: height - PAD.bottom, start, end, x,
     time: (px) => start + ((px - PAD.left) / plotW - 0.02) / 0.96 * span,
     timeText: readoutTimeText(start, end),
-    lines: prepared.map((s, i) => ({ label: s.label, index: i, group: groups[i]!, valueAt: priceValueAt(s.intervals, s.points, s.start, s.end, y, currency) })),
+    lines: prepared.map((s, i) => ({ label: s.label, index: i, group: groups[i]!, valueAt: priceValueAt(s.intervals, s.points, s.presence, s.start, s.end, y, currency) })),
   });
   return svg;
 }
@@ -290,10 +308,11 @@ function priceText(min: number, max: number, currency: string): string {
  * The price a line shows at `t`: a dot under the pointer reads as that dot,
  * otherwise the step in effect. The dots are filtered as the drawn ones are.
  */
-function priceValueAt(intervals: readonly Interval[], points: readonly PricePointV1[], from: number, to: number, y: (v: number) => number, currency: string): ReadoutLine['valueAt'] {
+function priceValueAt(intervals: readonly Interval[], points: readonly PricePointV1[], presence: readonly PresencePointV1[], from: number, to: number, y: (v: number) => number, currency: string): ReadoutLine['valueAt'] {
   const dots = points.filter((p) => p[0] >= from && p[0] <= to && p[1] !== 'unavailable' && p[2] !== null);
   return (t, tolerance) => {
     if (t < from - tolerance || t > to + tolerance) return { text: '観測期間外' };
+    if (!listedAt(presence, Math.min(to, Math.max(from, t)))) return { text: '価格の記録なし' };
     const dot = nearestPoint(dots, t, tolerance);
     if (dot !== undefined && dot[2] !== null) return { text: priceText(dot[2], dot[1] === 'range' && dot[3] !== null ? dot[3] : dot[2], currency), y: y(dot[2]) };
     const step = stepAt(intervals, t);
@@ -430,12 +449,12 @@ export function buildStepChart(doc: Document, points: readonly PricePointV1[], p
   if (band !== '') svg.appendChild(el(doc, 'path', { d: band, class: 'eph-band' }));
   svg.appendChild(el(doc, 'path', { d: line, class: 'eph-line', fill: 'none' }));
 
-  // Gaps: dotted marker across unlisted stretches between intervals.
+  // Mark the boundary vertically so no price line crosses an unlisted period.
   for (let i = 1; i < intervals.length; i++) {
     const a = intervals[i - 1] as Interval;
     const b = intervals[i] as Interval;
     if (a.to < b.from) {
-      svg.appendChild(el(doc, 'line', { x1: x(a.to), x2: x(b.from), y1: y(a.min), y2: y(a.min), class: 'eph-gap' }));
+      svg.appendChild(el(doc, 'line', { x1: x(a.to), x2: x(a.to), y1: PAD.top, y2: height - PAD.bottom, class: 'eph-gap' }));
     }
   }
   // Change-point markers.
@@ -452,7 +471,7 @@ export function buildStepChart(doc: Document, points: readonly PricePointV1[], p
     width, height, left: PAD.left, right: width - PAD.right, top: PAD.top, bottom: height - PAD.bottom, start, end, x,
     time: (px) => start + (px - PAD.left) / plotW * span,
     timeText: readoutTimeText(start, end),
-    lines: [{ label: '', index: 0, valueAt: priceValueAt(intervals, points, start, end, y, currency) }],
+    lines: [{ label: '', index: 0, valueAt: priceValueAt(intervals, points, presence, start, end, y, currency) }],
   });
   return svg;
 }

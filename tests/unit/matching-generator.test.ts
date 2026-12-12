@@ -82,8 +82,9 @@ describe('reproducible reviewed matching pipeline', () => {
     expect(result.report.byBrand['Seeed']!.accepted).toBeGreaterThan(30);
     expect(result.report.byBrand['Raspberry Pi Trading']!.accepted).toBeGreaterThan(40);
     expect(result.report.byBrand['Arduino']!.accepted).toBeGreaterThan(25);
-    expect(generate(catalog, [], [], [], aliases).relations).toEqual([]);
-    expect(generate(catalog, [], [], [], aliases).report.pending).toHaveLength(6010);
+    const unreviewed = generate(catalog, [], [], [], aliases);
+    expect(unreviewed.relations).toEqual([]);
+    expect(unreviewed.report.pending).toHaveLength(6010);
   });
 
   it('generates the store labels as their own module, so the table is not needed to name a store', () => {
@@ -192,6 +193,38 @@ describe('indexed candidate discovery', () => {
     expect(discover([a], [{...b, codes: ['MPN-1-V3']}])).toHaveLength(0);
     expect(discover([a], [{...b, manufacturer: 'Other'}])).toHaveLength(0);
     expect(discover([a], [{...b, manufacturer: ''}])).toHaveLength(1); // candidate, not confirmation.
+  });
+  it('matches pairwise discovery in first-source order, evaluating each tier once per listing (#134)', () => {
+    const a = {...sample, storeId: 'zeta', codes: ['Z-20', 'A-10', 'Z-20']};
+    const sibling = {...a, pageKey: 'two', codes: ['Z-20']};
+    const b = {...sample, storeId: 'alpha', codes: ['A-10', 'Z-20']};
+    const c = {...sample, storeId: 'middle', codes: ['C-333']};
+    const input: Catalog = {
+      schemaVersion: 1,
+      sources: [a, b, c].map(p => ({ ...catalog.sources[0]!, storeId: p.storeId, count: p === a ? 2 : 1 })),
+      listings: [c, b, sibling, a],
+    };
+    const forms = (p: Listing) => p === sibling ? [] : p === a ? ['K-101', 'K-102'] : ['K-102', 'K-101'];
+    const alias = (p: Listing) => p.storeId === 'zeta' ? ['C-333'] : [];
+    const expected = [
+      ...discover([a, sibling], [b], forms, alias),
+      ...discover([a, sibling, b], [c], forms, alias),
+    ].sort((x, y) => x.id < y.id ? -1 : 1);
+    const formReads: Listing[] = [];
+    const aliasReads: Listing[] = [];
+    const found = discoverCatalog(input, p => { formReads.push(p); return forms(p); }, p => { aliasReads.push(p); return alias(p); });
+    expect(found).toEqual(expected);
+    for (const reads of [formReads, aliasReads]) {
+      expect(reads).toHaveLength(input.listings.length);
+      expect(new Set(reads)).toEqual(new Set(input.listings));
+    }
+    expect(found).toHaveLength(5);
+    const pair = (left: Listing, right: Listing) => found.find(x => x.products[0] === left && x.products[1] === right);
+    expect(pair(a, b)?.codes).toEqual(['Z-20', 'A-10']);
+    expect(pair(a, b)).not.toHaveProperty('derived');
+    expect(pair(a, c)).toMatchObject({ codes: ['K-101', 'K-102'], derived: true });
+    expect(pair(sibling, c)).toMatchObject({ codes: ['C-333'], derived: true });
+    expect(discover([a], [sibling])).toEqual([]);
   });
   it('normalizes only scoped aliases and keeps selling SKU separate', () => {
     expect(identityCodes('akizuki', 'M5Stack', ['M5STACK-C008-B-V11'])).toEqual(['C008-B-V11']);

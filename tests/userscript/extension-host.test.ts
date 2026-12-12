@@ -21,7 +21,12 @@ const PRODUCT_LOCATION = { hostname: 'akizukidenshi.com', pathname: `/catalog/g/
 
 interface ChromeStub {
   runtime: { id: string; sendMessage: (message: unknown) => Promise<unknown>; onMessage: { addListener: () => void } };
-  storage: { local: { get: (key: string) => Promise<Record<string, unknown>>; set: (items: Record<string, unknown>) => Promise<void>; remove: (key: string) => Promise<void> } };
+  storage: { local: {
+    get: (key: string | null) => Promise<Record<string, unknown>>;
+    getKeys?: () => Promise<string[]>;
+    set: (items: Record<string, unknown>) => Promise<void>;
+    remove: (key: string) => Promise<void>;
+  } };
 }
 
 let store: Map<string, unknown>;
@@ -45,7 +50,7 @@ function stubChrome(overrides: Partial<ChromeStub['storage']['local']> = {}, ans
     },
     storage: {
       local: {
-        get: async (key: string) => (store.has(key) ? { [key]: store.get(key) } : {}),
+        get: async (key) => key === null ? Object.fromEntries(store) : store.has(key) ? { [key]: store.get(key) } : {},
         set: async (items: Record<string, unknown>) => {
           for (const [k, v] of Object.entries(items)) store.set(k, v);
         },
@@ -74,6 +79,28 @@ afterEach(() => {
 });
 
 describe('extension storage binding', () => {
+  it('lists just the keys without loading stored values when getKeys is available', async () => {
+    const get = vi.fn(async () => ({}));
+    const getKeys = vi.fn(async () => ['cache:a', 'config', 'other:cache:b', 'cache:c']);
+    stubChrome({ get, getKeys });
+    expect(await chromeHost().storage.keys('cache:')).toEqual(['cache:a', 'cache:c']);
+    expect(getKeys).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('keeps prefix filtering on older storage areas without getKeys', async () => {
+    store.set('cache:a', 'a');
+    store.set('other:cache:b', 'b');
+    expect(await chromeHost().storage.keys('cache:')).toEqual(['cache:a']);
+  });
+
+  it('does not attempt a full read when an available getKeys fails', async () => {
+    const get = vi.fn(async () => ({}));
+    stubChrome({ get, getKeys: async () => { throw new Error('busy'); } });
+    await expect(chromeHost().storage.keys('cache:')).rejects.toThrow('busy');
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it('round-trips through chrome.storage.local and treats a non-string as absent', async () => {
     const host = chromeHost();
     expect(await host.storage.get('k')).toBeNull();

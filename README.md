@@ -157,7 +157,7 @@ Collector ─▶ Raw Snapshot ─▶ Store Snapshot Adapter ─▶ Common Normal
 - テーブルは店舗横断で共通、すべて `store_id` で分離。`stores`、`crawl_runs`(観測ごと)、`products` / `product_aliases` / `offers`、`price_bases` と系列ごとの変化点テーブル(`price_events`、`availability_events`、`presence_events`、`metadata_events`)、在庫数の `inventory_samples` / `inventory_rollups`、`rejected_runs`(隔離)。
 - **取り込みは冪等かつ順序非依存**: 同じスナップショットを 2 回入れても変化なし、古い観測を後から入れても時系列順に入れた結果と同じ系列になります(プロパティテストで検証)。
 - **変化点のみ保存**: 値が変わらない観測は行を増やしません。
-- **在庫数** は変化点でも量が多いので保持期間(既定 400 日)と公開点数上限(既定 730)を持ちます。
+- **在庫数** は店舗ごとの保持期間(既定 400 日)と公開点数上限(既定 730)を持ちます。掲載中でも数量を取得しなかった回は、直前の数量を確認した回に数えません。旧 DB の制約は [ADR-0037](docs/adr/0037-inventory-coverage-and-retention.md) に記載しています。
 - **不完全なスナップショットは取り込みません**(`complete: false` は validate 段階で拒否)。
 - **健全性チェック**(件数 20 % 減、既知商品 20 % 消失、価格変更 30 % 超、価格不明 50 % 超)に落ちたスナップショットは `rejected_runs` に理由付きで隔離され、履歴は変わりません。
 
@@ -173,7 +173,9 @@ state/history.sqlite        次回クロールの入力(VACUUM 済み、integrit
 electronics-price-history.user.js
 ```
 
-`manifest.json` の主な項目: `contractVersion`(semver、破壊的変更でメジャーを上げ `data/v2/` に分離)、`datasetVersion`(取り込み済み run の集合から決まる 16 桁の版。すべてのファイルで同一)、`generatedAt`、`capabilities`、`observation`(run 数、最初と最新の観測時刻)、`productCount`、`productPathTemplate`、`versions`(SQLite スキーマ、ソースのスキーマ版)、`caveats`。
+`manifest.json` の主な項目は `contractVersion`(semver、破壊的変更でメジャーを上げ `data/v2/` に分離)、`datasetVersion`(取り込んだ観測、生成規則、公開する在庫系列などから決まる店舗ごとの 16 桁の版)、`generatedAt`、`capabilities`、`observation`(run 数、最初と最新の観測時刻)、`productCount`、`productPathTemplate`、`versions`(SQLite スキーマ、ソースのスキーマ版)、`caveats` です。
+
+価格系列の `segments[].presence` は商品・オファー・価格条件がすべて掲載された期間です。グラフと期間別の最低・最高価格は同じ期間を使います。再掲載で価格が同じなら価格変化点を増やさずに線を再開します。
 
 商品ファイルは変化点の**タプル配列**で小さく保ちます。
 
@@ -333,13 +335,13 @@ Playwright は初回に `npx playwright install chromium` が必要です。
 |---|---|
 | 1 回のクロール(秋月、全一覧の日) | サイトマップ 7 + 分類ツリー 458 一覧(約 780 ページ)+ ジャンルタグ 1,412 一覧(約 1,940 ページ)、1.5〜2.25 s 間隔で約 85 分。週 1 回だけ(ADR-0032) |
 | 1 回のクロール(秋月、ほかの日) | 全商品を覆うように選んだ約 600 一覧(約 900 ページ)、同じ間隔で約 30 分。実データの再生で全一覧の日と同じ商品集合・内容、形式の記録がまだないため上限側の見積もり(ADR-0032) |
-| 1 回のクロール(スイッチサイエンス) | サイトマップ索引 1 + 商品サイトマップ 11 + カタログ JSON 42 ページ(`limit=250`)= 約 54 リクエスト、同じ間隔で約 2 分(ADR-0014) |
+| 1 回のクロール(スイッチサイエンス) | サイトマップとカタログに加えて、在庫数を読む対象商品の 1/4 を毎日取得。2026-12-11 は合計 1,206 リクエストで収集約 38 分([実測と内訳](docs/adr/0034-parallel-collect-serial-import.md#2026-12-12-日次処理の内訳)) |
 | 取り込み(1 スナップショット) | 5 年分の履歴があっても 10 s 以内 |
 | 生成 + 書き込み | 30 s 以内 |
 | 商品ファイル | 中央値 2 KB 以下、最大 64 KB 以下(5 年分) |
 | データセット全体 | 5 年分で 50 MB 以下 |
 | ユーザースクリプト | 1 商品ページで通信 2 回以下(マニフェスト + 商品)、キャッシュ有効時 0 回。描画コード 100 KB 以下(同梱する生成済み対応表は別勘定)。Chrome 拡張の `content.js` は対応表を含まず 300 KB 未満(契約テスト) |
-| Actions 実行時間 | 120 分以内(ジョブ上限 180 分) |
+| Actions 実行時間 | 120 分以内(収集ジョブ上限 150 分、取り込み・生成ジョブ上限 60 分) |
 
 実測(`npm run bench -- --products 9000 --years 1,3,5 --interval-days 1`、Windows 11 / Node 26。合成データは毎日 1 % の価格変更、3 % の在庫表示変化、20 % の在庫数変動、0.2 % の掲載変化):
 

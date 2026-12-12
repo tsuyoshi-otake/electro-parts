@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { E2E_SITE_DIR } from './global-setup.ts';
+import { T1 } from '../userscript/helpers.ts';
 
 const PRODUCT_URL = 'https://akizukidenshi.com/catalog/g/g109951/';
 const DATA_ORIGIN = 'https://tsuyoshi-otake.github.io';
@@ -36,6 +37,7 @@ interface Scenario {
 }
 
 async function setup(page: Page, scenario: Scenario): Promise<void> {
+  await page.clock.setFixedTime(new Date(T1)); // The second saved observation.
   const html = gunzipSync(await readFile(FIXTURE)).toString('utf8');
   await page.route('https://akizukidenshi.com/**', async (route) => {
     if (route.request().url() === PRODUCT_URL) await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });

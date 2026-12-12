@@ -1,5 +1,6 @@
-import type { NormalizedSnapshot } from './domain.ts';
-import { basisKey, basisOf, pricePointKey, pricePointOf } from './price.ts';
+import type { StoreCapabilities } from './capabilities.ts';
+import type { NormalizedProduct, NormalizedSnapshot, PriceQuote } from './domain.ts';
+import { basisKey, pricePointKey } from './price.ts';
 import type { ValidationResult } from './validation.ts';
 
 /**
@@ -35,15 +36,43 @@ export interface PreviousSnapshotSummary {
   primaryPriceByProduct: Map<string, string>;
 }
 
-export function summarizeForSanity(snapshot: NormalizedSnapshot): PreviousSnapshotSummary {
+/**
+ * Both snapshot and DB summaries select from the first listed offer by external id.
+ * Match the published quote policy first, then prefer a selling price over a
+ * reference price. Basis order breaks ties independently of the input order.
+ * An unavailable primary quote must not be masked by an available reference.
+ */
+export function sanityPrice(quotes: readonly PriceQuote[], capabilities?: StoreCapabilities): { key: string; unavailable: boolean } | undefined {
+  const primary = capabilities?.primaryQuote;
+  let chosen: PriceQuote | undefined;
+  let chosenBasis = '';
+  let best = Infinity;
+  for (const quote of quotes) {
+    const matches = primary !== undefined && quote.quoteKind === primary.quoteKind && quote.taxTreatment === primary.taxTreatment;
+    const rank = matches ? 0 : quote.quoteKind === 'selling' ? 1 : 2;
+    if (rank > best) continue;
+    const basis = basisKey(quote);
+    if (rank === best && basis >= chosenBasis) continue;
+    chosen = quote;
+    chosenBasis = basis;
+    best = rank;
+  }
+  return chosen && { key: `${chosenBasis}|${pricePointKey(chosen)}`, unavailable: chosen.state === 'unavailable' };
+}
+
+function productPrice(product: NormalizedProduct, capabilities?: StoreCapabilities) {
+  let first = product.offers[0];
+  for (const offer of product.offers) {
+    if (!first || offer.externalOfferId < first.externalOfferId) first = offer;
+  }
+  return sanityPrice(first?.priceQuotes ?? [], capabilities);
+}
+
+export function summarizeForSanity(snapshot: NormalizedSnapshot, capabilities?: StoreCapabilities): PreviousSnapshotSummary {
   const map = new Map<string, string>();
   for (const p of snapshot.products) {
-    // Deterministic choice that the database reader reproduces: the offer
-    // with the smallest external id, then the quote with the smallest basis key.
-    const offer = [...p.offers].sort((a, b) => (a.externalOfferId < b.externalOfferId ? -1 : a.externalOfferId > b.externalOfferId ? 1 : 0))[0];
-    const keyed = (offer?.priceQuotes ?? []).map((q) => ({ q, k: basisKey(basisOf(q)) })).sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : 0));
-    const quote = keyed[0];
-    if (quote) map.set(p.externalProductId, `${quote.k}|${pricePointKey(pricePointOf(quote.q))}`);
+    const price = productPrice(p, capabilities);
+    if (price) map.set(p.externalProductId, price.key);
   }
   return {
     observedAt: snapshot.observedAt,
@@ -57,15 +86,23 @@ export function sanityCheck(
   current: NormalizedSnapshot,
   previous: PreviousSnapshotSummary | null,
   thresholds: SanityThresholds = DEFAULT_SANITY_THRESHOLDS,
+  capabilities?: StoreCapabilities,
 ): ValidationResult {
   const result: ValidationResult = { errors: [], warnings: [], metrics: {} };
   const currentCount = current.products.length;
   result.metrics['itemCount'] = currentCount;
 
   let unavailable = 0;
+  let common = 0;
+  let changed = 0;
   for (const p of current.products) {
-    const q = p.offers[0]?.priceQuotes[0];
-    if (!q || q.state === 'unavailable') unavailable += 1;
+    const price = productPrice(p, capabilities);
+    if (!price || price.unavailable) unavailable += 1;
+    const previousKey = previous?.primaryPriceByProduct.get(p.externalProductId);
+    if (previousKey !== undefined) {
+      common += 1;
+      if (price?.key !== previousKey) changed += 1;
+    }
   }
   result.metrics['unavailablePriceCount'] = unavailable;
   if (currentCount > 0 && unavailable / currentCount > thresholds.maxUnavailablePriceRatio) {
@@ -96,21 +133,9 @@ export function sanityCheck(
     }
   }
 
-  const currentIds = new Set(current.products.map((p) => p.externalProductId));
-  let missing = 0;
-  let common = 0;
-  let changed = 0;
-  const currentSummary = summarizeForSanity(current);
-  for (const [id, prevKey] of previous.primaryPriceByProduct) {
-    if (!currentIds.has(id)) {
-      missing += 1;
-      continue;
-    }
-    common += 1;
-    if (currentSummary.primaryPriceByProduct.get(id) !== prevKey) changed += 1;
-  }
-  let added = 0;
-  for (const id of currentIds) if (!previous.primaryPriceByProduct.has(id)) added += 1;
+  // Normalized snapshots have one row per external product id.
+  const missing = previous.primaryPriceByProduct.size - common;
+  const added = currentCount - common;
   result.metrics['missingProducts'] = missing;
   result.metrics['newProducts'] = added;
   result.metrics['commonProducts'] = common;

@@ -115,7 +115,7 @@ export async function runBench(options: BenchOptions): Promise<Record<string, st
     const snapshot = syntheticSnapshot(observedAt, items, { storeId: 'bench' });
     const a = performance.now();
     importSnapshot(db, snapshot, { capabilities: SYNTHETIC_CAPABILITIES, now: () => new Date(observedAt) });
-    compactInventory(db, { retentionDays: 400, now: () => new Date(observedAt) });
+    compactInventory(db, { storeId: snapshot.storeId, retentionDays: 400, now: () => new Date(observedAt) });
     importTimes.push(performance.now() - a);
     peakRss = Math.max(peakRss, process.memoryUsage().rss);
   }
