@@ -1562,3 +1562,8 @@ Learning: check each listing claim against the rendering code, not against the p
 - Requests per store are unchanged by the parallel collect (SS 1,268 → 1,271, Sengoku 547 → 548); the drops for Akizuki and M5Stack come from ADR-0032 and #104.
 - Still unobserved: an Akizuki full day under the parallel workflow (about 7 days after 2026-11-10; expected about 90 min plus setup and import), and a day when every collect job fails.
 - Recorded in the ADR-0034 and ADR-0032 addenda and the runbook. Log kept at ~/tmp/pc93-real/run-42931541780/log.txt.
+
+## 2026-12-12 — 0.7.17 comparison eligibility (#154)
+
+- Historical fixtures passed while both live comparisons expired. Rechecked the four listings, public offers, quantities and tax basis. Both directions pass on live data. Keep the newest observation at the 90-day boundary in tests and check the real ZIP on current observations.
+- A saved offer ID alone does not imply the same SKU. Four offers on two Pimoroni pages changed SKU. See docs/verification/2026-12-12-comparisons-0717.md for the six-store audit and its limits.
