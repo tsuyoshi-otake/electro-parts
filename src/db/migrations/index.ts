@@ -3,6 +3,7 @@ import { transaction } from '../connection.ts';
 import { MIGRATION_0001_INITIAL } from './0001_initial.ts';
 import { MIGRATION_0002_OFFER_METADATA_OBSERVATION } from './0002_offer_metadata_observation.ts';
 import { MIGRATION_0003_INVENTORY_COVERAGE } from './0003_inventory_coverage.ts';
+import { MIGRATION_0004_INVENTORY_ROLLUP_TIME } from './0004_inventory_rollup_time.ts';
 
 export interface Migration {
   version: number;
@@ -15,6 +16,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 1, name: 'initial', sql: MIGRATION_0001_INITIAL },
   { version: 2, name: 'offer_metadata_observation', sql: MIGRATION_0002_OFFER_METADATA_OBSERVATION },
   { version: 3, name: 'inventory_coverage', sql: MIGRATION_0003_INVENTORY_COVERAGE },
+  { version: 4, name: 'inventory_rollup_time', sql: MIGRATION_0004_INVENTORY_ROLLUP_TIME },
 ];
 
 export const SQLITE_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]?.version ?? 0;

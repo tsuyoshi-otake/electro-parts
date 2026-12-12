@@ -19,4 +19,6 @@
 
 ## 検証
 
+SQLite v4（#141）からは、UTC 日別集約の `last_observed_at` と `last_quantity` はより新しい観測のときだけ一緒に更新する。古い回を後から集約しても最終値は戻らない。数量表示が消えた場合の `null` も有効な最終値。v3 以前の集約では観測時刻を復元できないため、時刻を SQL の `NULL` として既存の最終値を保持し、最小・最大・点数だけを更新する。
+
 `npx vitest run tests/db/import.test.ts tests/property/import-order.property.test.ts tests/integration/inventory-publication.test.ts` で、部分取得の全6順列とランダムな観測順、旧版移行、店舗別の保持、DB と配信版の不一致検出、キャッシュ再取得を確認する。

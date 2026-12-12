@@ -21,6 +21,13 @@ function freshDb(): Db {
   return db;
 }
 
+/** Remove the columns alongside their migration records to exercise the actual upgrade path. */
+function restoreLegacySchema(db: Db, version: 2 | 3): void {
+  db.exec('ALTER TABLE inventory_rollups DROP COLUMN last_observed_at');
+  if (version === 2) db.exec('ALTER TABLE crawl_runs DROP COLUMN inventory_skipped_json');
+  db.prepare('DELETE FROM schema_migrations WHERE version > ?').run(version);
+}
+
 describe('migrations', () => {
   it('applies the current schema idempotently', () => {
     const db = openInMemory();
@@ -63,7 +70,7 @@ describe('migrations', () => {
       insert(0, 4);
       insert(2, 'unobserved');
       insert(3, 8);
-      db.exec('ALTER TABLE crawl_runs DROP COLUMN inventory_skipped_json; DELETE FROM schema_migrations WHERE version = 3');
+      restoreLegacySchema(db, 2);
       expect(migrate(db)).toEqual({ from: 2, to: SQLITE_SCHEMA_VERSION });
       insert(1, 10);
       expect(readStoreHistory(db, 'synthetic').products[0]!.offers[0]!.inventory).toEqual([
@@ -312,6 +319,62 @@ describe('importSnapshot', () => {
 });
 
 describe('inventory retention', () => {
+  const retention = { storeId: 'synthetic', retentionDays: 1, now: () => new Date(dayMs(2)) };
+  const hour = (h: number) => dayMs(0) + h * 3_600_000;
+  const record = (db: Db, h: number, quantity: number | null) =>
+    importSnapshot(db, syntheticSnapshot(new Date(hour(h)).toISOString(), [{ id: 'a', quantity }]), { capabilities: caps });
+  const rollup = (db: Db) => db.prepare(
+    'SELECT day, min_quantity, max_quantity, last_quantity, last_observed_at, sample_count FROM inventory_rollups ORDER BY day',
+  ).all();
+
+  it.each([10, null])('keeps the 10:00 quantity (%s) when 09:00 arrives after compaction (#141)', (last) => {
+    const ordered = freshDb();
+    const late = freshDb();
+    try {
+      for (const db of [ordered, late]) {
+        record(db, 8, 8);
+        if (db === ordered) record(db, 9, 9);
+        record(db, 10, last);
+        record(db, 12, 12);
+        compactInventory(db, retention);
+      }
+      record(late, 9, 9);
+      expect(compactInventory(late, retention).samplesCompacted).toBe(1);
+      expect(record(late, 9, 9).status).toBe('already_imported');
+      expect(compactInventory(late, retention).samplesCompacted).toBe(0);
+      expect(rollup(late)).toEqual(rollup(ordered));
+      expect(rollup(late)).toEqual([{
+        day: '2026-01-01', min_quantity: 8, max_quantity: last ?? 9,
+        last_quantity: last, last_observed_at: hour(10), sample_count: 3,
+      }]);
+      expect(readStoreHistory(late, 'synthetic').products[0]!.offers[0]!.inventory).toEqual([{ t: hour(12), state: 12 }]);
+
+      // Once the carry-in is itself compacted, its newer observation wins.
+      record(late, 13, 0);
+      compactInventory(late, retention);
+      expect(rollup(late)).toMatchObject([{ last_quantity: 12, last_observed_at: hour(12), sample_count: 4 }]);
+    } finally { ordered.close(); late.close(); }
+  });
+
+  it('preserves a v3 rollup without guessing when its last sample was observed (#141)', () => {
+    const db = freshDb();
+    try {
+      record(db, 8, 8);
+      record(db, 10, 10);
+      record(db, 12, 12);
+      compactInventory(db, retention);
+      restoreLegacySchema(db, 3);
+      expect(migrate(db)).toEqual({ from: 3, to: SQLITE_SCHEMA_VERSION });
+      expect(rollup(db)).toMatchObject([{ last_quantity: 10, last_observed_at: null, sample_count: 2 }]);
+      record(db, 9, 0);
+      compactInventory(db, retention);
+      expect(rollup(db)).toEqual([{
+        day: '2026-01-01', min_quantity: 0, max_quantity: 10,
+        last_quantity: 10, last_observed_at: null, sample_count: 3,
+      }]);
+    } finally { db.close(); }
+  });
+
   it('rolls old samples into daily buckets and keeps the last pre-cutoff sample', () => {
     const db = freshDb();
     for (let d = 0; d < 10; d += 1) {

@@ -39,12 +39,17 @@ export function compactInventory(db: Db, options: InventoryRetentionOptions): Co
          ORDER BY s.offer_id, s.observed_at`,
       )
       .all(options.storeId, cutoff, cutoff) as { offer_id: number; observed_at: number; quantity: number | null }[];
+    // Compaction order can differ from observation order after a backfill.
+    // A legacy NULL timestamp never proves a sample newer: keep the old
+    // last quantity and unknown time while still updating extrema and count.
     const upsert = db.prepare(
-      `INSERT INTO inventory_rollups(offer_id, day, min_quantity, max_quantity, last_quantity, sample_count) VALUES (?, ?, ?, ?, ?, 1)
+      `INSERT INTO inventory_rollups(offer_id, day, min_quantity, max_quantity, last_quantity, last_observed_at, sample_count)
+       VALUES (?, ?, ?, ?, ?, ?, 1)
        ON CONFLICT(offer_id, day) DO UPDATE SET
          min_quantity = CASE WHEN excluded.min_quantity IS NULL THEN min_quantity WHEN min_quantity IS NULL THEN excluded.min_quantity ELSE MIN(min_quantity, excluded.min_quantity) END,
          max_quantity = CASE WHEN excluded.max_quantity IS NULL THEN max_quantity WHEN max_quantity IS NULL THEN excluded.max_quantity ELSE MAX(max_quantity, excluded.max_quantity) END,
-         last_quantity = excluded.last_quantity,
+         last_quantity = CASE WHEN excluded.last_observed_at > last_observed_at THEN excluded.last_quantity ELSE last_quantity END,
+         last_observed_at = CASE WHEN excluded.last_observed_at > last_observed_at THEN excluded.last_observed_at ELSE last_observed_at END,
          sample_count = sample_count + 1`,
     );
     const del = db.prepare('DELETE FROM inventory_samples WHERE offer_id = ? AND observed_at = ?');
@@ -52,7 +57,7 @@ export function compactInventory(db: Db, options: InventoryRetentionOptions): Co
     for (const r of rows) {
       const day = new Date(r.observed_at).toISOString().slice(0, 10);
       days.add(`${r.offer_id}:${day}`);
-      upsert.run(r.offer_id, day, r.quantity, r.quantity, r.quantity);
+      upsert.run(r.offer_id, day, r.quantity, r.quantity, r.quantity, r.observed_at);
       del.run(r.offer_id, r.observed_at);
     }
     return { cutoffIso: new Date(cutoff).toISOString(), samplesCompacted: rows.length, rollupsWritten: days.size };
