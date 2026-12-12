@@ -4,6 +4,7 @@ import type { AvailabilityState } from '../../src/core/domain.ts';
 import { cheapestComparable, orderStorePrices, storePriceRank, type RelatedEntry } from '../../userscript/core/relations.ts';
 import { renderStorePrices, VISIBLE_STORE_PRICES } from '../../userscript/ui/related.ts';
 import { comparisonFixture } from './comparison-fixtures.ts';
+import { sampleReady } from './helpers.ts';
 
 type Fixture = ReturnType<typeof comparisonFixture>;
 interface Row { price: number; stock?: AvailabilityState; listed?: boolean; currency?: string; seenAt?: number; comparable?: boolean; loading?: boolean }
@@ -22,7 +23,7 @@ function entryFor(f: Fixture, id: string, row: Row): RelatedEntry {
   if (row.seenAt !== undefined) product.product.lastSeenAt = row.seenAt;
   const target = { ...f.relation.products[1], storeId: product.storeId, pageKey: id };
   const relation = { ...f.relation, id, products: [f.relation.products[0], target] as const, pricePolicy: row.comparable ? f.relation.pricePolicy : null };
-  return { relation, sourceIndex: 0, target, state: row.loading ? { kind: 'loading' } : { kind: 'ready', product, manifest: null, freshness: 'fresh', storedAt: 1, note: null } };
+  return { relation, sourceIndex: 0, target, state: row.loading ? { kind: 'loading' } : sampleReady(product) };
 }
 
 const ids = (entries: readonly RelatedEntry[]) => entries.map((e) => e.relation.id);

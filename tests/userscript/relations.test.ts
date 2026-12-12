@@ -6,7 +6,7 @@ import type { RelatedEntry, RelationProduct } from '../../userscript/core/relati
 import { ksyProductPageHtml, openKsyProduct } from '../helpers/ksy.ts';
 import { sengokuFixture, showSengokuProduct } from '../helpers/sengoku.ts';
 import { comparisonFixture } from './comparison-fixtures.ts';
-import { loadHtml } from './helpers.ts';
+import { loadHtml, sampleReady } from './helpers.ts';
 
 describe('curated relation catalogue', () => {
   it('ranks identity first and closest reviewed family differences next without dropping links', () => {
@@ -120,7 +120,7 @@ describe('comparison eligibility', () => {
   it('permits reviewed primary quotes and reverses the signed difference on the other store', () => {
     const f = comparisonFixture();
     expect(comparisonEligibility(f.current, f.segment, f.entry)).toMatchObject({ comparable: true, differenceMinor: 300 });
-    const reversed = { ...f.entry, sourceIndex: 1 as const, target: f.relation.products[0], state: { ...f.entry.state, kind: 'ready' as const, product: f.current, manifest: null, freshness: 'fresh' as const, storedAt: 1, note: null } };
+    const reversed = { ...f.entry, sourceIndex: 1 as const, target: f.relation.products[0], state: sampleReady(f.current) };
     expect(comparisonEligibility(f.other, f.otherSegment, reversed)).toMatchObject({ comparable: true, differenceMinor: -300 });
   });
 
@@ -149,7 +149,7 @@ describe('comparison eligibility', () => {
         case 'stale': if (f.entry.state.kind === 'ready') f.entry.state.freshness = 'stale'; break;
         case 'version-note': if (f.entry.state.kind === 'ready') f.entry.state.note = 'publication mismatch'; break;
         case 'loading': f.entry.state = { kind: 'loading' }; break;
-        case 'missing': f.entry.state = { kind: 'missing', manifest: null, freshness: 'fresh' }; break;
+        case 'missing': f.entry.state = { kind: 'missing', manifest: null, freshness: 'fresh', observationStatus: 'unconfirmed' }; break;
         case 'error': f.entry.state = { kind: 'error', message: 'offline' }; break;
       }
       expect(comparisonEligibility(f.current, f.segment, f.entry).comparable).toBe(false);

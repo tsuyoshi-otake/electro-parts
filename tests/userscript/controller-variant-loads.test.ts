@@ -5,7 +5,7 @@ import type { DataClient, LoadState } from '../../userscript/core/dataClient.ts'
 import { inMemoryRelations, MAX_RELATED_HISTORY_LOADS, MAX_RELATED_HISTORY_LOADS_PER_PAGE, type ProductRelation } from '../../userscript/core/relations.ts';
 import type { StorePageAdapter } from '../../userscript/core/types.ts';
 import { comparisonFixture } from './comparison-fixtures.ts';
-import { fakeHost, sampleProduct, testAdapter } from './helpers.ts';
+import { fakeHost, sampleProduct, sampleReady, testAdapter } from './helpers.ts';
 
 /** Which related loads the controller starts for the variant on screen (Issue #114). */
 
@@ -48,8 +48,8 @@ function fakeClient(ownProduct: ReturnType<typeof variantsProduct> | null) {
   const client = {
     load: async (storeId: string, pageKey: string, emit: (state: LoadState) => void): Promise<void> => {
       if (storeId === 'teststore') {
-        emit(ownProduct === null ? { kind: 'missing', manifest: null, freshness: 'fresh' }
-          : { kind: 'ready', product: ownProduct, manifest: null, freshness: 'fresh', storedAt: 1, note: null });
+        emit(ownProduct === null ? { kind: 'missing', manifest: null, freshness: 'fresh', observationStatus: 'unconfirmed' }
+          : sampleReady(ownProduct));
         return;
       }
       calls.push(pageKey);
@@ -58,7 +58,7 @@ function fakeClient(ownProduct: ReturnType<typeof variantsProduct> | null) {
       active--;
     },
   } as unknown as DataClient;
-  const ready = (key: string): LoadState => ({ kind: 'ready', product: { ...comparisonFixture().other, pageKey: key }, manifest: null, freshness: 'fresh', storedAt: 1, note: null });
+  const ready = (key: string): LoadState => sampleReady({ ...comparisonFixture().other, pageKey: key });
   /** Waits until the controller holds this load, then answers it. */
   const answer = async (key: string, state: LoadState = ready(key)) => {
     await vi.waitFor(() => expect(pending.has(key)).toBe(true));

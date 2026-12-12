@@ -1,7 +1,8 @@
 import type { AvailabilityPointV1, CaveatKey, InventoryV1, ManifestV1, OfferV1, ProductFileV1, SegmentV1 } from '../../src/publisher/contract.ts';
 import { chartWindowStart, DEFAULT_CHART_PERIOD, type ChartPeriodId } from '../core/chartPeriod.ts';
 import { estimateSales } from '../core/stockSales.ts';
-import type { LoadState } from '../core/dataClient.ts';
+import { isCurrentRecord, type LoadState } from '../core/dataClient.ts';
+import { observationWarning } from '../core/observation.ts';
 import type { JpyRate } from '../core/exchangeRate.ts';
 import { availabilityLabel, basisLabel, caveatText, formatDate, formatDateTime, formatPercent, formatPriceValue, formatSignedMoney, formatStockCount } from '../core/format.ts';
 import { appliedCardFee, DEFAULT_PREFERENCES, type Preferences } from '../core/preferences.ts';
@@ -339,8 +340,8 @@ function renderStats(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   // The viewed store's price block: the first store card when other stores are shown.
   const current = doc.createElement('div');
   current.className = 'current-price';
-  const priceLabel = listed ? '現在の記録価格' : '掲載時の記録価格';
-  const heading = related.length ? `${storeLabel(product.storeId)}（閲覧中）${listed ? '' : ' · ' + priceLabel}` : priceLabel;
+  const priceLabel = !listed ? '掲載時の記録価格' : ownFresh ? '現在の記録価格' : '観測時の記録価格';
+  const heading = related.length ? `${storeLabel(product.storeId)}（閲覧中）${listed && ownFresh ? '' : ' · ' + priceLabel}` : priceLabel;
   current.appendChild(text(doc, 'div', heading, 'hero-label'));
   const recorded = formatPriceValue(s.current, currency);
   const inYen = yen.convert(s.current, currency);
@@ -361,8 +362,8 @@ function renderStats(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   // An unchanged price can reappear after a gap without another price change point.
   const since = Math.max(s.currentSinceAt, segment.presence.at(-1)?.[0] ?? s.currentSinceAt);
   const first = s.previousDistinct === null && since === s.segmentStartAt;
-  const timing = listed ? `${formatDate(since)} から${first ? '(初回観測)' : ''}` : `価格記録 ${formatDateTime(s.currentSinceAt)}`;
-  current.appendChild(text(doc, 'div', timing, 'hero-meta'));
+  const timing = listed && ownFresh ? `${formatDate(since)} から` : `価格記録 ${formatDateTime(s.currentSinceAt)}`;
+  current.appendChild(text(doc, 'div', timing + (listed && first ? '(初回観測)' : ''), 'hero-meta'));
   const lastAvail = offer.availability[offer.availability.length - 1];
   if (related.length) {
     if (listed) {
@@ -381,13 +382,13 @@ function renderStats(ctx: PanelContext, parent: HTMLElement, product: ProductFil
   if (s.observedMinMinor !== null && s.observedMaxMinor !== null) {
     row(doc, rows, '観測期間内の最低〜最高', `${money(s.observedMinMinor)}〜${money(s.observedMaxMinor)}`, `${formatDate(s.segmentStartAt)} 以降`);
   }
-  for (const [key, label] of [
-    ['d30', '直近30日'],
-    ['d90', '直近90日'],
-    ['d365', '直近365日'],
+  for (const [key, days] of [
+    ['d30', 30],
+    ['d90', 90],
+    ['d365', 365],
   ] as const) {
     const w = s.windows[key];
-    row(doc, rows, `${label}の最低〜最高`, w === null ? '記録なし' : `${money(w.minMinor)}〜${money(w.maxMinor)}`);
+    row(doc, rows, `${ownFresh ? '直近' : '最終観測までの'}${days}日の最低〜最高`, w === null ? '記録なし' : `${money(w.minMinor)}〜${money(w.maxMinor)}`);
   }
   // An active offer may have moved to a new basis. Its current stock doesn't date the old quote.
   if (lastAvail !== undefined && status !== 'segment_absent') {
@@ -395,9 +396,11 @@ function renderStats(ctx: PanelContext, parent: HTMLElement, product: ProductFil
     const qtyText = qty !== undefined && qty[1] !== null && shownQuantities(offer.inventory)
       ? `在庫数 ${formatStockCount(qty[1], offer.inventory.cappedAt)} · ${formatDate(qty[0])} 記録` : undefined;
     const label = `${availabilityLabel(lastAvail[1])}${lastAvail[4] !== null && lastAvail[4] !== availabilityLabel(lastAvail[1]) ? `(${lastAvail[4]})` : ''}`;
-    row(doc, rows, listed ? '最新の在庫表示' : '掲載時の在庫表示', `${label} · ${formatDate(lastAvail[0])} 記録`, qtyText);
+    const stockLabel = !listed ? '掲載時の在庫表示' : ownFresh ? '最新の在庫表示' : '観測時の在庫表示';
+    row(doc, rows, stockLabel, `${label} · ${formatDate(lastAvail[0])} 記録`, qtyText);
   }
-  row(doc, rows, '価格変更の記録', `${s.changePointCount} 件`, listed ? '現在掲載中' : '最新の観測では未掲載');
+  const listingLabel = ownFresh ? (listed ? '現在掲載中' : '最新の観測では未掲載') : (listed ? '観測時に掲載' : '観測時に未掲載');
+  row(doc, rows, '価格変更の記録', `${s.changePointCount} 件`, listingLabel);
   if (related.length) {
     const details = doc.createElement('details'); details.dataset['stateKey'] = 'own-statistics';
     const summary = text(doc, 'summary', `${storeLabel(product.storeId)}の価格履歴・統計`);
@@ -549,12 +552,15 @@ function renderPanelContent(ctx: PanelContext, shadow: ShadowRoot, state: LoadSt
       root.appendChild(text(doc, 'p', state.message, 'muted'));
       renderFooter(ctx, root, null, null, state);
       return;
-    case 'missing':
+    case 'missing': {
       badge(state.freshness === 'stale' ? '記録なし(キャッシュ)' : '記録なし', state.freshness === 'stale' ? 'stale' : undefined);
-      root.appendChild(text(doc, 'p', 'この商品はまだ観測データに含まれていません。次回の観測以降に表示されます。', 'muted'));
+      const warning = observationWarning(state.observationStatus, state.manifest?.observation.latestObservedAt ?? null);
+      if (warning) badge(warning, 'stale');
+      root.appendChild(text(doc, 'p', 'この商品はまだ観測データに含まれていません。', 'muted'));
       if (state.manifest !== null) renderCaveats(doc, root, manifestCaveats(state.manifest));
       renderFooter(ctx, root, state.manifest, null, state);
       return;
+    }
     case 'ready':
       break;
   }
@@ -563,9 +569,12 @@ function renderPanelContent(ctx: PanelContext, shadow: ShadowRoot, state: LoadSt
   const offer = shownOffer(product, ctx.selectedOfferId);
   const picked = offer === null ? null : pickSegment(offer, selectedSegment);
   const status = listingStatus(product, offer, picked?.segment);
+  const ownFresh = isCurrentRecord(state);
+  const warning = observationWarning(state.observationStatus, product.observation.latestObservedAt);
   if (state.freshness === 'stale') badge('キャッシュ表示', 'stale');
-  else if (status === 'listed') badge('最新');
-  if (status === 'product_absent') badge('最新の観測では未掲載', 'stale');
+  if (warning) badge(warning, 'stale');
+  if (ownFresh && status === 'listed') badge('最新');
+  if (status === 'product_absent') badge(ownFresh ? '最新の観測では未掲載' : '観測時に未掲載', 'stale');
   if (status === 'offer_absent') badge('このバリエーションは未掲載', 'stale');
   if (status === 'segment_absent') badge('この価格条件は未掲載', 'stale');
   head.appendChild(text(doc, 'span', '', 'spacer'));
@@ -609,7 +618,6 @@ function renderPanelContent(ctx: PanelContext, shadow: ShadowRoot, state: LoadSt
     }
     const body = doc.createElement('div');
     body.className = `body${ctx.related?.length ? ' has-comparison' : ''}`;
-    const ownFresh = state.freshness === 'fresh' && state.note === null;
     renderChart(ctx, body, product, offer, picked.segment, ownFresh);
     renderStats(ctx, body, product, offer, picked.segment, ownFresh, yen, fxSlot);
     root.appendChild(body);

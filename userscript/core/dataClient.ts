@@ -7,6 +7,7 @@ import {
   type ProductFileV1,
 } from '../../src/publisher/contract.ts';
 import { cacheNamespace, LruCache, normalizeBaseUrl } from './cache.ts';
+import { observationStatus, type ObservationStatus } from './observation.ts';
 import type { HostEnv } from './types.ts';
 
 /**
@@ -17,9 +18,9 @@ import type { HostEnv } from './types.ts';
  * 2. The manifest is fetched (cached for `manifestTtlMs`). Its
  *    `datasetVersion` decides whether the cached product is still current:
  *    equal versions mean the product is re-labelled fresh without a fetch.
- * 3. Otherwise the product is fetched with `?v=<datasetVersion>` so CDN
- *    caches can never serve a file from an older publication, validated
- *    structurally and cached.
+ * 3. Otherwise fetch with `?v=<datasetVersion>` and validate it. A CDN can
+ *    still serve inconsistent files during publication. Display such history
+ *    with a warning but keep it out of the cache.
  *
  * Any failure keeps whatever was already shown (fail-open): a stale cached
  * product stays visible with a note, and without a cache the caller gets an
@@ -36,13 +37,18 @@ export interface DataClientOptions {
   timeoutMs?: number;
 }
 
+/** Cache revalidation only. The age of the observations is independent. */
 export type Freshness = 'fresh' | 'stale';
 
 export type LoadState =
   | { kind: 'loading' }
-  | { kind: 'ready'; product: ProductFileV1; manifest: ManifestV1 | null; freshness: Freshness; storedAt: number; note: string | null }
-  | { kind: 'missing'; manifest: ManifestV1 | null; freshness: Freshness }
+  | { kind: 'ready'; product: ProductFileV1; manifest: ManifestV1 | null; freshness: Freshness; observationStatus: ObservationStatus; storedAt: number; note: string | null }
+  | { kind: 'missing'; manifest: ManifestV1 | null; freshness: Freshness; observationStatus: ObservationStatus }
   | { kind: 'error'; message: string };
+
+export function isCurrentRecord(state: Extract<LoadState, { kind: 'ready' }>): boolean {
+  return state.freshness === 'fresh' && state.note === null && state.observationStatus === 'current';
+}
 
 export class DataClient {
   private readonly cache: LruCache;
@@ -90,16 +96,23 @@ export class DataClient {
   }
 
   private async loadOnce(storeId: string, pageKey: string, emit: (state: LoadState) => void): Promise<void> {
+    const ready = (product: ProductFileV1, manifest: ManifestV1 | null, freshness: Freshness, storedAt: number, note: string | null) => {
+      emit({ kind: 'ready', product, manifest, freshness, storedAt, note, observationStatus: observationStatus(manifest, product, this.host.now()) });
+    };
+    const missing = (manifest: ManifestV1 | null, freshness: Freshness) => {
+      emit({ kind: 'missing', manifest, freshness, observationStatus: observationStatus(manifest, null, this.host.now()) });
+    };
     const now = this.host.now();
     const cached = await this.cache.getProduct(storeId, pageKey).catch(() => null);
     const validCache = cached !== null && (cached.body === null || (validateProductFileV1(cached.body).length === 0
+      && (cached.body as ProductFileV1).datasetVersion === cached.datasetVersion
       && (cached.body as ProductFileV1).storeId === storeId && (cached.body as ProductFileV1).pageKey === pageKey));
     const usable = validCache && cached !== null && now - cached.storedAt <= this.productMaxAgeMs ? cached : null;
-    const cachedProduct = usable !== null && usable.body !== null && validateProductFileV1(usable.body).length === 0 ? (usable.body as ProductFileV1) : null;
+    const cachedProduct = usable === null ? null : usable.body as ProductFileV1 | null;
     const cachedFreshness: Freshness = usable !== null && now - usable.storedAt <= this.productFreshMs ? 'fresh' : 'stale';
 
-    if (cachedProduct !== null) emit({ kind: 'ready', product: cachedProduct, manifest: null, freshness: cachedFreshness, storedAt: usable!.storedAt, note: null });
-    else if (usable !== null && usable.body === null) emit({ kind: 'missing', manifest: null, freshness: cachedFreshness });
+    if (cachedProduct !== null) ready(cachedProduct, null, cachedFreshness, usable!.storedAt, null);
+    else if (usable !== null) missing(null, cachedFreshness);
     else emit({ kind: 'loading' });
 
     let manifest: ManifestV1;
@@ -108,17 +121,18 @@ export class DataClient {
     } catch (e) {
       const message = `manifest unavailable: ${(e as Error).message}`;
       this.host.log('warn', message);
-      if (cachedProduct !== null) emit({ kind: 'ready', product: cachedProduct, manifest: null, freshness: 'stale', storedAt: usable!.storedAt, note: message });
-      else if (usable !== null && usable.body === null) emit({ kind: 'missing', manifest: null, freshness: 'stale' });
+      if (cachedProduct !== null) ready(cachedProduct, null, 'stale', usable!.storedAt, message);
+      else if (usable !== null) missing(null, 'stale');
       else emit({ kind: 'error', message });
       return;
     }
 
-    if (usable !== null && usable.datasetVersion === manifest.datasetVersion) {
+    if (usable !== null && usable.datasetVersion === manifest.datasetVersion
+        && (cachedProduct === null || cachedProduct.observation.latestObservedAt === manifest.observation.latestObservedAt)) {
       // Same publication: nothing new to fetch. Refresh the timestamp so the entry stays "fresh".
       if (cachedFreshness === 'stale') await this.cache.putProduct(storeId, pageKey, { ...usable, storedAt: now }).catch(() => undefined);
-      if (cachedProduct !== null) emit({ kind: 'ready', product: cachedProduct, manifest, freshness: 'fresh', storedAt: now, note: null });
-      else emit({ kind: 'missing', manifest, freshness: 'fresh' });
+      if (cachedProduct !== null) ready(cachedProduct, manifest, 'fresh', now, null);
+      else missing(manifest, 'fresh');
       return;
     }
 
@@ -127,7 +141,7 @@ export class DataClient {
       const res = await this.host.fetchText(url, this.timeoutMs);
       if (res.status === 404) {
         await this.cache.putProduct(storeId, pageKey, { datasetVersion: manifest.datasetVersion, storedAt: now, body: null }).catch(() => undefined);
-        emit({ kind: 'missing', manifest, freshness: 'fresh' });
+        missing(manifest, 'fresh');
         return;
       }
       if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
@@ -136,13 +150,13 @@ export class DataClient {
       if (issues.length > 0) throw new Error(`invalid product file: ${issues[0]}`);
       const product = body as ProductFileV1;
       if (product.storeId !== storeId || product.pageKey !== pageKey) throw new Error('product file identity mismatch');
-      const note = product.datasetVersion === manifest.datasetVersion ? null : 'dataset version differs from manifest (publication in progress?)';
-      await this.cache.putProduct(storeId, pageKey, { datasetVersion: product.datasetVersion, storedAt: now, body }).catch(() => undefined);
-      emit({ kind: 'ready', product, manifest, freshness: 'fresh', storedAt: now, note });
+      const note = observationStatus(manifest, product, now) === 'mismatch' ? '配信版または観測日時が一致しません。' : null;
+      if (note === null) await this.cache.putProduct(storeId, pageKey, { datasetVersion: product.datasetVersion, storedAt: now, body }).catch(() => undefined);
+      ready(product, manifest, 'fresh', now, note);
     } catch (e) {
       const message = `product unavailable: ${(e as Error).message}`;
       this.host.log('warn', message);
-      if (cachedProduct !== null) emit({ kind: 'ready', product: cachedProduct, manifest, freshness: 'stale', storedAt: usable!.storedAt, note: message });
+      if (cachedProduct !== null) ready(cachedProduct, manifest, 'stale', usable!.storedAt, message);
       else emit({ kind: 'error', message });
     }
   }

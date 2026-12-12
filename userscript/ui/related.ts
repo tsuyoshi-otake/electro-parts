@@ -1,4 +1,6 @@
 import type { ProductFileV1, SegmentV1 } from '../../src/publisher/contract.ts';
+import { isCurrentRecord } from '../core/dataClient.ts';
+import { observationWarning } from '../core/observation.ts';
 import { cheapestComparable, comparisonEligibility, HOME_CURRENCY, listingStatus, matchesRelationProduct, orderStorePrices, primaryQuote, storePriceRank, type RelatedEntry } from '../core/relations.ts';
 import { availabilityLabel, formatDateTime, formatPriceValue, formatSignedMoney } from '../core/format.ts';
 import type { YenConverter } from './yen.ts';
@@ -109,8 +111,14 @@ function price(doc: Document, parent: HTMLElement, entry: RelatedEntry, yen: Yen
   }
   if (state.kind !== 'ready') {
     parent.appendChild(node(doc, 'div', state.kind === 'loading' ? '記録価格を読み込み中…' : state.kind === 'missing' ? '他店の履歴はまだ記録されていません' : '他店データを取得できませんでした', 'related-meta'));
+    if (state.kind === 'missing') {
+      const warning = observationWarning(state.observationStatus, state.manifest?.observation.latestObservedAt ?? null);
+      if (warning) parent.appendChild(node(doc, 'div', warning, 'badge stale'));
+    }
     return;
   }
+  const warning = observationWarning(state.observationStatus, state.product.observation.latestObservedAt);
+  if (warning) parent.appendChild(node(doc, 'div', warning, 'badge stale'));
   const quote = primaryQuote(state.product, entry.target);
   if (!quote) parent.appendChild(node(doc, 'div', '価格の記録なし', 'related-meta'));
   else {
@@ -122,12 +130,13 @@ function price(doc: Document, parent: HTMLElement, entry: RelatedEntry, yen: Yen
     if (listingStatus(state.product, quote.offer, quote.segment) === 'listed') {
       const availability = quote.offer.availability[quote.offer.availability.length - 1];
       if (availability) parent.appendChild(node(doc, 'div', `観測時の在庫: ${availabilityLabel(availability[1])}`, 'related-meta'));
-      parent.appendChild(node(doc, 'div', `最終観測 ${formatDateTime(state.product.product.lastSeenAt)}`, 'related-meta'));
+      if (!warning) parent.appendChild(node(doc, 'div', `最終観測 ${formatDateTime(state.product.product.lastSeenAt)}`, 'related-meta'));
     } else {
-      parent.appendChild(node(doc, 'div', `価格記録 ${formatDateTime(quote.segment.stats.currentSinceAt)} · 最新の観測では未掲載`, 'related-meta'));
+      const listing = isCurrentRecord(state) ? '最新の観測では未掲載' : '観測時に未掲載';
+      parent.appendChild(node(doc, 'div', `価格記録 ${formatDateTime(quote.segment.stats.currentSinceAt)} · ${listing}`, 'related-meta'));
     }
   }
-  if (state.freshness === 'stale' || state.note) parent.appendChild(node(doc, 'div', 'キャッシュ表示・更新確認ができません', 'related-meta'));
+  if (state.freshness === 'stale') parent.appendChild(node(doc, 'div', 'キャッシュ表示・更新確認ができません', 'related-meta'));
   if (!matchesRelationProduct(entry.target, state.product)) parent.appendChild(node(doc, 'div', '商品情報が照合時と異なるため要再確認', 'related-meta'));
 }
 
@@ -150,7 +159,7 @@ function storePriceRow(doc: Document, current: ProductFileV1, segment: SegmentV1
     row.appendChild(node(doc, 'div', eligibility.label, 'related-meta'));
     if (eligibility.differenceMinor !== null) row.appendChild(node(doc, 'div', `記録価格差（他店 − 閲覧中） ${formatSignedMoney(eligibility.differenceMinor, segment.basis.currency)}`, 'comparison-difference'));
     row.appendChild(node(doc, 'div', '観測日時は店舗ごとに異なります。現在の最安価格を示すものではありません。', 'comparison-note'));
-  } else row.appendChild(node(doc, 'div', `参考記録価格 · ${eligibility.comparable ? '閲覧中店舗の更新確認ができません' : eligibility.reason}`, 'comparison-note'));
+  } else row.appendChild(node(doc, 'div', `参考記録価格 · ${eligibility.comparable ? '閲覧中店舗の観測状況により比較対象外' : eligibility.reason}`, 'comparison-note'));
   row.appendChild(evidence(doc, entry));
   return row;
 }

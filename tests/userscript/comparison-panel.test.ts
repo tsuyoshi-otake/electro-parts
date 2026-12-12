@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderPanel, type PanelContext } from '../../userscript/ui/panel.ts';
 import { buildComparisonChart } from '../../userscript/ui/chart.ts';
 import { comparisonFixture } from './comparison-fixtures.ts';
+import { sampleReady } from './helpers.ts';
 import { renderRelatedGroups } from '../../userscript/ui/related.ts';
 import { PRODUCT_RELATIONS } from '../../userscript/adapters/productRelations.ts';
 import { relatedEntries } from '../../userscript/core/relations.ts';
@@ -12,7 +13,7 @@ function setup() {
   const f = comparisonFixture();
   const ctx: PanelContext = { doc: document, dataBaseUrl: 'https://data.example.test', lazyChart: false, theme: 'light', onThemeChange: () => undefined,
     related: [f.entry], storeLabel: (id) => id === 'teststore' ? 'Store A' : 'Store B' };
-  const draw = () => renderPanel(ctx, shadow, { kind: 'ready', product: f.current, manifest: null, freshness: 'fresh', storedAt: 1, note: null }, null, () => undefined);
+  const draw = () => renderPanel(ctx, shadow, sampleReady(f.current), null, () => undefined);
   return { ...f, shadow, ctx, draw, text: () => shadow.querySelector('section')!.textContent! };
 }
 
@@ -226,7 +227,7 @@ describe('cross-store comparison panel', () => {
     if (kind === 'unresolved') f.relation.kind = 'unresolved';
     if (kind === 'unit') f.relation.pricePolicy = null;
     if (kind === 'error') f.entry.state = { kind: 'error', message: 'offline' };
-    if (kind === 'missing') f.entry.state = { kind: 'missing', manifest: null, freshness: 'fresh' };
+    if (kind === 'missing') f.entry.state = { kind: 'missing', manifest: null, freshness: 'fresh', observationStatus: 'unconfirmed' };
     if (kind === 'loading') f.entry.state = { kind: 'loading' };
     f.draw();
     expect(f.text()).toContain('￥1,200'); expect(f.shadow.querySelector('svg')).not.toBeNull();

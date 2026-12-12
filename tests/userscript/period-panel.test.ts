@@ -3,7 +3,7 @@ import type { ProductFileV1 } from '../../src/publisher/contract.ts';
 import { formatDate } from '../../userscript/core/format.ts';
 import { renderPanel, type PanelContext } from '../../userscript/ui/panel.ts';
 import { comparisonFixture } from './comparison-fixtures.ts';
-import { sampleProduct, T0, T1 } from './helpers.ts';
+import { sampleProduct, sampleReady, T0, T1 } from './helpers.ts';
 
 const D = 86_400_000;
 const at = (day: number) => T0 + day * D;
@@ -36,7 +36,7 @@ function setup(product: ProductFileV1 = longProduct(), extra: Partial<PanelConte
   document.body.appendChild(host);
   const shadow = host.attachShadow({ mode: 'open' });
   const ctx: PanelContext = { doc: document, dataBaseUrl: 'https://data.example.test', lazyChart: false, theme: 'light', onThemeChange: () => undefined, ...extra };
-  const draw = () => renderPanel(ctx, shadow, { kind: 'ready', product, manifest: null, freshness: 'fresh', storedAt: 1, note: null }, null, () => undefined);
+  const draw = () => renderPanel(ctx, shadow, sampleReady(product), null, () => undefined);
   const buttons = () => [...shadow.querySelectorAll<HTMLButtonElement>('.period-controls button')];
   return {
     product, shadow, ctx, draw, buttons,

@@ -1,6 +1,6 @@
 import type { OfferV1, ProductFileV1, SegmentV1 } from '../../src/publisher/contract.ts';
 import type { AvailabilityState } from '../../src/core/domain.ts';
-import type { LoadState } from './dataClient.ts';
+import { isCurrentRecord, type LoadState } from './dataClient.ts';
 
 /** Curated evidence, not a live similarity search. Store knowledge is injected. */
 export interface RelationProduct {
@@ -185,14 +185,14 @@ export function storePriceRank(entry: RelatedEntry): { currency: string | null; 
   const listed = listingStatus(product, quote.offer, quote.segment) === 'listed';
   return {
     currency: quote.segment.basis.currency,
-    stockTier: !listed ? UNLISTED_TIER : last ? STOCK_TIER[last[1]] : STOCK_TIER.unknown,
+    stockTier: !listed || !isCurrentRecord(entry.state) ? UNLISTED_TIER : last ? STOCK_TIER[last[1]] : STOCK_TIER.unknown,
     amountMinor: quote.segment.stats.current.minAmountMinor,
     observedAt: listed ? product.product.lastSeenAt : quote.segment.stats.currentSinceAt,
   };
 }
 
 /**
- * Same-product rows: home-currency quotes first, then in stock → restocking or unknown → out of stock → unlisted,
+ * Same-product rows: home-currency quotes first, then in stock → restocking or unknown → out of stock → unlisted or historical,
  * then the lower recorded price, then the newer observation. Rows without loaded data keep their order at the end.
  * This orders recorded observations; it never claims a current or cheapest price.
  */
@@ -237,6 +237,7 @@ export function comparisonEligibility(current: ProductFileV1, segment: SegmentV1
   if (relation.kind !== 'same_product') return reject(relation.kind === 'similar_product' ? '類似商品・互換性は未確認' : '商品同一性を要確認');
   if (relation.reviewStatus !== 'verified') return reject('同一商品候補・照合未確定');
   if (state.kind !== 'ready') return reject(state.kind === 'loading' ? '他店の記録を読み込み中' : '他店の価格記録を取得できません');
+  if (!isCurrentRecord(state)) return reject('他店の観測状況により比較対象外');
   if (!matchesRelationProduct(relation.products[sourceIndex], current) || !matchesRelationProduct(entry.target, state.product)) return reject('登録時から商品情報が変わったため再確認が必要');
   if (relation.pricePolicy === null) return reject('販売単位・付属品等の比較条件が未確認');
   const otherProduct = state.product;
@@ -246,7 +247,7 @@ export function comparisonEligibility(current: ProductFileV1, segment: SegmentV1
   const otherCurrentOffers = otherProduct.offers.filter((offer) => presentAtEnd(offer.presence));
   if (currentOffers.length !== 1 || otherCurrentOffers.length !== 1 || !own || !other || own.segment !== segment) return reject('バリエーション・価格の種類が異なるため参考表示');
   if (listingStatus(current, own.offer, segment) !== 'listed' || listingStatus(otherProduct, other.offer, other.segment) !== 'listed') {
-    return reject('最新の観測では掲載されていない価格です');
+    return reject('観測時に掲載されていない価格です');
   }
   const basis = segment.basis;
   const targetBasis = other.segment.basis;
@@ -259,7 +260,6 @@ export function comparisonEligibility(current: ProductFileV1, segment: SegmentV1
   const verifiedAt = Date.parse(policy.verifiedAt);
   const newestObservation = Math.max(current.observation.latestObservedAt ?? Infinity, otherProduct.observation.latestObservedAt ?? Infinity);
   if (!Number.isFinite(verifiedAt) || newestObservation > verifiedAt + 90 * 86_400_000) return reject('販売条件の確認期限を過ぎたため参考表示');
-  if (state.freshness === 'stale' || state.note !== null) return reject('他店データの更新確認ができないため参考表示');
   const a = segment.stats.current;
   const b = other.segment.stats.current;
   return {
