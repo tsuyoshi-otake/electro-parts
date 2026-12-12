@@ -1,6 +1,6 @@
 # ロードマップ
 
-秋月電子通商・スイッチサイエンス・M5Stack公式ショップ・Raspberry Pi Shop by KSY・せんごくネット通販(電子工作部品)・Pimoroni(英国、GBP)が**実装済み**、aitendo が**未実装**です。M5StackのUSD・全商品収集・バリエーション対応は [対応仕様](m5stack-support.md)、KSYの公開一覧の収集と商品ダイアログの扱いは [ADR-0023](../adr/0023-ksy-public-list-and-in-place-product-dialog.md) を参照してください。エレショップは収集規模と一括提供元が課題のため保留です。 Raspberry Pi Shop by KSY の観測は、サイト閉鎖のため 2026-11-04 に停止し、公開済みの履歴だけを再生成し続けている(ADR-0029)。
+[対応店舗と表示位置](../../README.md#対応店舗と表示位置)の5店舗を毎日観測しています。KSY は公開済みの履歴のみ維持します。M5Stack の USD・全商品収集・バリエーション対応は[対応仕様](m5stack-support.md)に記載しています。aitendo は未実装、エレショップは収集規模と一括提供元が課題のため保留です。
 
 ## 拡張点(すでに用意されているもの)
 
@@ -34,9 +34,9 @@
 - バリアント: 現在は全商品が 1 variant だが、オファー ID は `__default__` ではなく **variant ID** にした。2 つ目の variant が付いた日に唯一のオファーが消えて履歴が振り出しに戻るのを避けるため。集約 `range` オファーは未使用(型と DB には残っている)。
 - ユーザースクリプト: `MutationObserver` の待ちは要らなかった。商品ページはサーバー描画で、canonical link も差し込み先も初回 HTML にある。`/collections/<コレクション>/products/<handle>` も同じ商品として扱い、canonical link とパスが食い違う画面は商品ページとして扱わない。
 
-## Raspberry Pi Shop by KSY(実装済み)
+## Raspberry Pi Shop by KSY（観測停止・履歴のみ）
 
-共通コア・DB・静的契約は変えずに入りました。ユーザースクリプトの契約に、ページ遷移なしで商品が変わる画面のための省略可能な `watchPageKey` を足しました。
+2026年11月4日にサイト閉鎖に伴い観測を停止しました。11月2日までの記録を再公開します（[ADR-0029](../adr/0029-stopped-store-observation.md)）。以下は停止前の収集仕様です。ページ遷移なしで商品が変わる画面のため、ページアダプターには省略可能な `watchPageKey` を用意しました。
 
 - 取得: 店舗の画面が使う公開一覧の JSON を、Cookie なしの GET で `offset` ごとに読みます(`page` は無視されます)。応答の `size` を全件の基準にし、ずれたら fail-closed で止めます。
 - 範囲: 公開一覧(`onlist: 1`)だけです。ID は走査しません。一覧に出ない商品には顧客別の決済用商品が含まれるためです。
@@ -68,7 +68,7 @@
 根拠をレビューした対応表と、同一商品・類似商品を分ける表示は実装済みです。正本は `data/matching/catalog.jsonl`、`reviews.json`、`families.json`、`legacy.json` で、ユーザースクリプトに組み込む `userscript/adapters/productRelations.ts` は生成物です。探索・レビュー・生成の手順とデータ項目は [ADR-0018](../adr/0018-reviewed-catalog-mapping-pipeline.md)、UI と価格取得の境界は [ADR-0017](../adr/0017-cross-store-comparisons.md) を参照してください。
 
 - 商品の同一性・類似性と、価格比較の承認は別に管理する。候補件数を価格比較可能件数として扱わない。
-- 他店の履歴は別カードとして表示し、店舗ごとの商品履歴へ混ぜない。
+- 0.7.16 では各店の記録価格・差額・観測日時をグラフより先に表示する。比較を承認した同一商品は店舗ごとに観測期間を保って重ね、類似商品は別カードで示す（[読み取り操作](../adr/0028-chart-pointer-readout.md)・[検証結果](../verification/2026-12-12-release-0716.md)）。
 - 対応表の変更は正本のレビュー記録を更新して `npm run matching:build` で生成し、`npm run matching:check` で整合性を確認する。
 
 今後は、未調査メーカーと未照合商品の調査、根拠の更新、店舗追加に伴う対応表の拡張を行います。KSYでは、店舗接頭辞付きのCM4発注コード・店舗独自コードの商品・類似商品が未照合です（[照合範囲](three-store-mapping.md#051-ksyの追加2026-10-29判定)）。せんごくでは、メーカー表示のない接頭辞付き型番・商品名の【N】だけで結びつく組・類似商品が未照合です（[照合範囲](three-store-mapping.md#061-せんごくの追加2026-10-30判定)）。商品仕様・販売数量・価格条件の証拠が足りない候補は、確定表示や価格差表示へ昇格させません。

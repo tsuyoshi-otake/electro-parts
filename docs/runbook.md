@@ -23,7 +23,7 @@
 - schedule は `0 20 * * *`(UTC)で毎朝05:00 JSTに起動し、毎日収集する(ADR-0030)。隔日だったころの判定ジョブ(`scripts/observation-schedule.ts`)は廃止した。観測する店舗を店舗ごとのジョブで並列に収集し、1 つのジョブで順に取り込む。それ以外の店舗は `--republish` で再生成する。
 - **どの店舗を観測するかは cron には書いていない。** `scripts/observed-stores.ts` が `config/<store>.json` の `observation.cadence` を読んで決める。schedule は `daily` の店舗を観測し、`stores` を空にした手動実行は `stopped` 以外の全店舗を観測する。選ばれなかった店舗は `--republish` で維持する。現在は KSY だけが `stopped`(2026-11-04、ADR-0029)で、残り 5 店舗は `daily`。選んだ結果は Actions の notice(`Observed stores`)に出る。未知の cron、未知の店舗、`stopped` の店舗を `stores` に書いた場合はエラーで停止する。
 - 定期実行と手動実行が重なる場合も、`pages-publish` の concurrency で直列化する。
-- 観測は毎日なので、失敗・隔離が出た店舗の次の自動 run は翌朝になる。観測できなかった日は拡張機能のグラフの穴として残る。**失敗・隔離が出たら、直してから `workflow_dispatch` で回し直す**のが通常の運用。特定の店舗だけ直したいときは `stores` にその店舗を書く(他店舗は公開済みデータセットのまま維持される)。
+- 観測は毎日なので、失敗・隔離が出た店舗の次の自動 run は翌朝になる。未観測の日には新しい記録が増えない。パネルでは最終観測日時を確認する。日次の店舗で48時間を超えると「観測が遅れています」が出る。**失敗・隔離が出たら、直してから `workflow_dispatch` で回し直す**のが通常の運用。特定の店舗だけ直したいときは `stores` にその店舗を書く(他店舗は公開済みデータセットのまま維持される)。
 - Actions summary に**店舗ごとに**、結果(`published` / `unchanged` / `quarantined` / `failed`)、run 時間、リクエスト数、件数、価格変更数、隔離理由が出る。最後に `### Site` として、サイトに載った店舗と `datasetVersion`、サイトサイズが出る。
 - 終了コード(店舗ごと): 0 = 公開または変化なし、3 = 隔離(公開は続く、warning)、それ以外 = 失敗。1 のほか、メモリ不足やシグナルによる異常終了も失敗として扱う(何も観測していないので成功にしない。#92)。
   - ワークフローは各店舗の pipeline を `set +e` の中で動かし、終了コードを `PIPESTATUS` で読む。手順のシェルは `bash -e` なので、これが無いと 3 や 1 で手順ごと終わり、後の店舗とデプロイが止まる(2026-11-04 の定期 run、#78)。
@@ -71,11 +71,16 @@ node --import tsx src/cli/main.ts pipeline --config config/akizuki.json --snapsh
 
 ## サイトだけ差し替える(観測を増やさない)
 
-ユーザースクリプトのバンドル、Chrome 拡張の zip、ランディングページなど、**データではなくサイトの中身**を直したときに使う。公開済みの履歴をそのまま再生成してデプロイするだけで、クロールも取り込みもしない。
+ユーザースクリプト、Chrome 拡張 ZIP、`public/` の導入ページ・更新履歴などを配信するときは、観測済みの履歴からサイトを再生成する。README と `docs/` だけを変更した場合、Pages の再公開は不要。
 
-- Actions → "Crawl and publish" → Run workflow → `republish` にチェック(全店舗が対象になる)。
-- 段階は `previous_state` → `generate` → `finalize` → `verify` だけ走り、`collect` / `validate` / `import` / `compact` は skipped。結果は `unchanged`(exit 0)。
-- **run 数も `datasetVersion` も変わらない。** ここが再取り込みとの違いで、同じスナップショットをもう一度取り込むと「同じ内容の観測」が 1 回増えてしまう。サイトを直したいだけのときにそれをやってはいけない。
+1. 公開前の [state.json](https://tsuyoshi-otake.github.io/electro-parts/state/state.json) で、各店舗の `runCount` と `latestObservedAt` を控える。必要なら各店舗のマニフェストも保存する。
+2. Actions の「Crawl and publish」で対象ブランチを選び、`republish` と `dry_run` を有効にして生成を確認する。`stores`・`reimport_snapshot_from_run`・`recovery_plan` は空、`bootstrap` は無効のままにする。
+3. 公開するコミットが main に入ったことを確認し、main を指定して `republish` を有効、`dry_run` を無効にして実行する。掲載中の全店舗が対象。収集・取り込みは行わない。
+4. 「Deploy to GitHub Pages」の成功後、公開 URL から取得したファイルを確認する。`state.json` と各店のマニフェストで観測回数と最終観測日時が変わっていないこと、表示だけの変更なら `datasetVersion` も同じことを確認する。
+
+再生成すると `generatedAt` や、SQLite の最終化（`VACUUM INTO`）に伴い DB ファイルのハッシュが変わることがある。整合性は公開ごとに **同じ公開版の** `state.json` と `history.sqlite` を照合する。履歴を比較するときは観測情報と行の内容を見る。実例は [0.7.16 の公開前後の照合](verification/2026-12-12-release-0716.md#公開前後の照合)を参照。
+
+- 実行する段階は `previous_state` → `generate` → `finalize` → `verify`。`collect` / `validate` / `import` / `compact` はスキップし、結果は `unchanged`（exit 0）。
 - ローカルでは `node --import tsx src/cli/main.ts pipeline --config config/<store>.json --republish`。
 - `--bootstrap` や `--snapshot` とは併用できない(どちらも観測を持ち込むため、run は失敗する)。
 - ワークフローは同じ仕組みを 2 か所で自動的に使う: `stores` で選ばれなかった店舗の維持と、失敗した店舗の復元。どちらも「公開済み履歴からその店舗のデータセットを作り直す」だけで、観測は増えない。
@@ -84,14 +89,21 @@ node --import tsx src/cli/main.ts pipeline --config config/akizuki.json --snapsh
 
 拡張はユーザースクリプトと同じソース・同じ版番号から作る。片方だけ直すことはない。
 
-1. `userscript/version.ts` の `USERSCRIPT_VERSION` を上げる(バンドルを変えたなら必須。ユーザースクリプトの自動更新も、拡張マニフェストの `version` もこの 1 か所から来る)。
-2. Verify: `npm run typecheck && npm test && npm run test:e2e`。Expect: 拡張マニフェストの契約テストと、未展開の拡張を実ブラウザに読み込む E2E が通る。
-3. Verify: `npm run build:extension` のあと `chrome://extensions` で `dist/extension` を読み込み、両店舗の実商品ページを開く。Expect: パネルが出る。**これは人が行う確認**で、自動化していない。
-4. 公開は「サイトだけ差し替える」と同じ(`republish`)。zip は `site/electronics-price-history-extension.zip` として同じアーティファクトに入る。
-5. Verify: 公開後に zip を落として `manifest.json` の `version` を見る。Expect: 上げた版。0.7.9 以降の zip には、店舗間の対応表が `relations/index.json` と `relations/shard-00.json`〜`shard-63.json` として入っている(`content.js` には入っていない。ADR-0035)。対応のある商品のページで他店のカードが出なければ、拡張のサービスワーカーのコンソールと、ページのコンソールの警告 `related products unavailable` を見る。
-6. **zip で入れた利用者は自動更新されない。** 取り直して読み込み直してもらう必要がある。版を上げたら README とランディングページの案内も合わせる。
-7. ウェブストアに掲載している場合は、同じ zip をダッシュボードにもアップロードする。**ストアは同じ版を 2 回受け付けない**ので、版を上げずに出し直すことはできない。貼る文言と手順は `docs/chrome-web-store-listing.md`(ADR-0020)。ダッシュボードへの転記は `npm run cws:dashboard` で行い、「審査のため送信」は人が押す。プライバシーポリシー(`/privacy.html`)が 404 だと審査に出せないので、Pages の更新を先に済ませる。
-8. リリースの記録は `docs/verification/<日付>-release-<版>.md` と `.claude/memory/journal.md` に残す。git のタグと GitHub Releases は v0.4.2(2026-09-08)で止めており、以後は使っていない。公開された版は Chrome の更新サービス(`clients2.google.com/service/update2/crx` の `response=updatecheck`)が返す `version` で確かめられる。
+1. バンドルを変えたら `userscript/version.ts` の `USERSCRIPT_VERSION` を上げる。`package.json`、`package-lock.json`、`public/index.html` の変更点と `public/history.html` も合わせる。
+2. `npm run typecheck`、`npm test`、`npm run test:e2e` で型、掲載情報・マニフェストの契約、保存済みページでの挙動を確認する。保存済みページの E2E は CI でも実行する。
+3. [サイトの再公開](#サイトだけ差し替える観測を増やさない)を行い、公開された[ユーザースクリプト](https://tsuyoshi-otake.github.io/electro-parts/electronics-price-history.user.js)の `@version` と[拡張 ZIP](https://tsuyoshi-otake.github.io/electro-parts/electronics-price-history-extension.zip) 内の `manifest.json` の `version` を確認する。ZIP 版は手動更新。利用者向けの変更は README にも反映する。
+4. [検証記録](verification/2026-12-12-release-0716.md)を例に、`docs/verification/<日付>-release-<版>.md` に実施した検査、結果、未実施の範囲を残す。タグと GitHub Releases は v0.4.2 以降使っていない。
+
+他店のカードが出ないときは、ZIP の `relations/index.json` と `relations/shard-00.json`〜`shard-63.json`、サービスワーカーとページのコンソールの `related products unavailable` を確認する（[ADR-0035](adr/0035-relations-read-per-product.md)）。
+
+### Chrome ウェブストアに申請するとき
+
+Pages の ZIP とウェブストアは別の配信経路。Pages だけを更新してもストアには反映されない。
+
+1. **提出する ZIP そのもの**を展開し、専用の空プロファイルでローカル Playwright の `chromium.launchPersistentContext`（`channel: 'chromium'`）に拡張として読み込む。サービスワーカーの `chrome.runtime.getManifest().version` が提出版と一致することを確認する。
+2. 観測中の各店舗の実商品ページを少なくとも1件ずつ、実際の公開データで確認する。KSY は履歴のみ。確認対象の少数ページに限定する。初期ライト、テーマ変更後の再読み込み、記録価格・観測日時、価格・在庫・比較グラフ、系列切り替え、変更箇所を該当する商品で操作する。
+3. スクリーンショットを保存して目視し、例外は発生元とスタックを記録する。確認には制限時間を設け、`finally` で終了し、専用プロファイル・スクリプトに対応するプロセスの残存がないことを確認する。CI、ローカル Chromium、通常 Chrome、審査提出の実施状況を分けて残す。
+4. プライバシーポリシーと[掲載情報・提出手順](chrome-web-store-listing.md#提出と落ちたときの読み方)を確認する。ダッシュボードへの転記は `npm run cws:dashboard` で行い、**「審査のため送信」は本人が押す**。同じ版番号の ZIP を再提出することはできない。
 
 ## ロールバック
 
