@@ -228,7 +228,7 @@ export async function runPipeline(options: RunOptions): Promise<RunResult> {
         });
         outcome = stats.status === 'already_imported' ? 'unchanged' : 'published';
         await runStage(report, 'compact', now, (d) => {
-          const c = compactInventory(working, { retentionDays: config.inventory.retentionDays, now });
+          const c = compactInventory(working, { storeId: config.storeId, retentionDays: config.inventory.retentionDays, now });
           Object.assign(d, c);
         });
       }

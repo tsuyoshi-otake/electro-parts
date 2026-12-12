@@ -95,18 +95,21 @@ export function importSnapshot(db: Db, snapshot: NormalizedSnapshot, options: Im
       );
     }
 
-    const allRuns = (
-      db.prepare('SELECT observed_at FROM crawl_runs WHERE store_id = ? ORDER BY observed_at').all(snapshot.storeId) as {
-        observed_at: number;
-      }[]
-    ).map((r) => r.observed_at);
-    const outOfOrder = allRuns.length > 0 && observedAt < (allRuns[allRuns.length - 1] as number);
+    const prior = db.prepare('SELECT MAX(observed_at) AS latest FROM crawl_runs WHERE store_id = ?')
+      .get(snapshot.storeId) as { latest: number | null };
+    const outOfOrder = prior.latest !== null && observedAt < prior.latest;
+    const allRuns = outOfOrder ? (
+      db.prepare('SELECT observed_at FROM crawl_runs WHERE store_id = ? ORDER BY observed_at')
+        .all(snapshot.storeId) as { observed_at: number }[]
+    ).map((r) => r.observed_at) : 'append';
+    const coverage = outOfOrder ? readInventoryCoverage(db, snapshot.storeId, observedAt) : new Map<number, Set<number> | null>();
+    const skippedCounts: number[] = [];
 
     const runId = (
       db
         .prepare(
-          `INSERT INTO crawl_runs(store_id, observed_at, observed_at_iso, source_schema_version, coverage_id, raw_sha256, normalized_hash, item_count, validation_json, imported_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING run_id`,
+          `INSERT INTO crawl_runs(store_id, observed_at, observed_at_iso, source_schema_version, coverage_id, raw_sha256, normalized_hash, item_count, validation_json, imported_at, inventory_skipped_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]') RETURNING run_id`,
         )
         .get(
           snapshot.storeId,
@@ -157,6 +160,8 @@ export function importSnapshot(db: Db, snapshot: NormalizedSnapshot, options: Im
     );
 
     const presenceKey = (kind: PresenceKind, id: number) => [kind, id] as const;
+    const presentRuns = (kind: PresenceKind, id: number, runs: 'append' | number[]): 'append' | number[] =>
+      runs === 'append' ? runs : expandPresentRuns(presence.readAll(presenceKey(kind, id)), runs);
     const inSnapshot = new Set<string>();
 
     for (const product of snapshot.products) {
@@ -182,7 +187,7 @@ export function importSnapshot(db: Db, snapshot: NormalizedSnapshot, options: Im
       for (const alias of product.aliases) {
         upsertAlias.run(productId, snapshot.storeId, alias.kind, alias.value, observedAt, observedAt);
       }
-      const productRuns = expandPresentRuns(presence.readAll(presenceKey('product', productId)), allRuns);
+      const productRuns = presentRuns('product', productId, allRuns);
 
       // Metadata over runs where the product was present.
       const meta = metadata.insert([productId], { t: observedAt, state: product.metadata }, productRuns);
@@ -213,7 +218,7 @@ export function importSnapshot(db: Db, snapshot: NormalizedSnapshot, options: Im
         }
         const offerPresence = presence.insert(presenceKey('offer', offerId), { t: observedAt, state: true }, productRuns);
         if (offerPresence.plan.changed) stats.changedPresence += 1;
-        const offerRuns = expandPresentRuns(presence.readAll(presenceKey('offer', offerId)), productRuns);
+        const offerRuns = presentRuns('offer', offerId, productRuns);
 
         const av = availability.insert(
           [offerId],
@@ -232,8 +237,14 @@ export function importSnapshot(db: Db, snapshot: NormalizedSnapshot, options: Im
 
         // A count the source has but this run did not read adds no change point:
         // recording null would draw "not shown" between two real counts.
-        if (offer.availability.quantityUnobserved !== true) {
-          const inv = inventory.insert([offerId], { t: observedAt, state: offer.availability.quantity }, offerRuns);
+        if (offer.availability.quantityUnobserved === true) {
+          skippedCounts.push(offerId);
+        } else {
+          const readings = offerRuns === 'append' || coverage.size === 0 ? offerRuns : offerRuns.filter((t) => {
+            const skipped = coverage.get(t);
+            return skipped !== null && !skipped?.has(offerId);
+          });
+          const inv = inventory.insert([offerId], { t: observedAt, state: offer.availability.quantity }, readings);
           if (inv.plan.changed) stats.changedInventory += 1;
         }
 
@@ -259,7 +270,7 @@ export function importSnapshot(db: Db, snapshot: NormalizedSnapshot, options: Im
           }
           const basisPresence = presence.insert(presenceKey('price_basis', basisId), { t: observedAt, state: true }, offerRuns);
           if (basisPresence.plan.changed) stats.changedPresence += 1;
-          const basisRuns = expandPresentRuns(presence.readAll(presenceKey('price_basis', basisId)), offerRuns);
+          const basisRuns = presentRuns('price_basis', basisId, offerRuns);
           const pr = prices.insert([basisId], { t: observedAt, state: pricePointOf(quote) }, basisRuns);
           if (pr.plan.changed) stats.changedPricePoints += 1;
         }
@@ -283,8 +294,24 @@ export function importSnapshot(db: Db, snapshot: NormalizedSnapshot, options: Im
       const r = presence.insert(presenceKey('product', row.product_id), { t: observedAt, state: false }, allRuns);
       if (r.plan.changed) stats.changedPresence += 1;
     }
+    if (skippedCounts.length) {
+      db.prepare('UPDATE crawl_runs SET inventory_skipped_json = ? WHERE run_id = ?').run(JSON.stringify(skippedCounts), runId);
+    }
     return stats;
   });
+}
+
+/** Only later runs can split an earlier inventory span. A legacy run with
+ * unknown coverage is never evidence that the preceding count was repeated. */
+function readInventoryCoverage(db: Db, storeId: string, after: number): Map<number, Set<number> | null> {
+  const exceptions = new Map<number, Set<number> | null>();
+  const rows = db.prepare(`SELECT observed_at, inventory_skipped_json FROM crawl_runs
+    WHERE store_id = ? AND observed_at > ? AND (inventory_skipped_json IS NULL OR inventory_skipped_json != '[]')`);
+  for (const row of rows.iterate(storeId, after)) {
+    const ids = row['inventory_skipped_json'] as string | null;
+    exceptions.set(row['observed_at'] as number, ids === null ? null : new Set<number>(JSON.parse(ids)));
+  }
+  return exceptions;
 }
 
 function emptyStats(status: ImportStats['status'], runId: number, observedAt: number, total: number): ImportStats {

@@ -8,6 +8,7 @@ import { importSnapshot, SnapshotConflictError } from '../../src/db/importSnapsh
 import { compactInventory } from '../../src/db/inventoryRetention.ts';
 import { currentSchemaVersion, migrate, SQLITE_SCHEMA_VERSION } from '../../src/db/migrations/index.ts';
 import { readStoreHistory } from '../../src/db/read.ts';
+import { estimateSales } from '../../userscript/core/stockSales.ts';
 import { countRows, dumpStore } from '../helpers/dbDump.ts';
 import { day, dayMs, quote, SYNTHETIC_CAPABILITIES, syntheticSnapshot } from '../helpers/synthetic.ts';
 
@@ -52,6 +53,23 @@ describe('migrations', () => {
     const db = freshDb();
     db.prepare('INSERT INTO schema_migrations(version, name, applied_at) VALUES (99, ?, ?)').run('future', 'x');
     expect(() => migrate(db)).toThrow(/newer/);
+  });
+
+  it('migrates v2 without inventing confirmation on a listing-only legacy run (#131)', () => {
+    const db = freshDb();
+    try {
+      const insert = (d: number, quantity: number | 'unobserved') =>
+        importSnapshot(db, syntheticSnapshot(day(d), [{ id: 'a', quantity }]), { capabilities: caps });
+      insert(0, 4);
+      insert(2, 'unobserved');
+      insert(3, 8);
+      db.exec('ALTER TABLE crawl_runs DROP COLUMN inventory_skipped_json; DELETE FROM schema_migrations WHERE version = 3');
+      expect(migrate(db)).toEqual({ from: 2, to: SQLITE_SCHEMA_VERSION });
+      insert(1, 10);
+      expect(readStoreHistory(db, 'synthetic').products[0]!.offers[0]!.inventory).toEqual([
+        { t: dayMs(0), state: 4 }, { t: dayMs(1), state: 10 }, { t: dayMs(3), state: 8 },
+      ]);
+    } finally { db.close(); }
   });
 });
 
@@ -265,6 +283,32 @@ describe('importSnapshot', () => {
     // The availability series still records every run, with the count's semantics unchanged.
     expect(offer.availability.map((a) => a.state.quantitySemantics)).toEqual(['site_reported']);
   });
+
+  it.each(['012', '021', '102', '120', '201', '210'])('does not invent sales or restocking in import order %s (#131)', (order) => {
+    const counts = [[4, 10], [10, 4], ['unobserved', 'unobserved']] as const;
+    const snapshots = counts.map(([a, b], i) => syntheticSnapshot(day(i), [
+      { id: 'a', quantity: a }, { id: 'b', quantity: b },
+    ]));
+    for (const i of order) importSnapshot(db, snapshots[Number(i)]!, { capabilities: caps });
+    expect(importSnapshot(db, snapshots[1]!, { capabilities: caps }).status).toBe('already_imported');
+    const products = readStoreHistory(db, 'synthetic').products;
+    for (const p of products) {
+      const up = p.externalProductId === 'a';
+      const points = p.offers[0]!.inventory.map(({ t, state }) => [t, state] as [number, number | null]);
+      expect(points).toEqual([[dayMs(0), up ? 4 : 10], [dayMs(1), up ? 10 : 4]]);
+      expect(estimateSales(points, [], dayMs(0), dayMs(2))).toMatchObject({ soldUnits: up ? 0 : 6, addedUnits: up ? 6 : 0 });
+    }
+  });
+
+  it('restores a confirmed unchanged count only on the next real reading, including null and zero (#131)', () => {
+    const values = [0, 4, 'unobserved', 0, null, 'unobserved', null] as const;
+    for (const i of [0, 2, 3, 5, 6, 1, 4]) {
+      importSnapshot(db, syntheticSnapshot(day(i), [{ id: 'a', quantity: values[i]! }]), { capabilities: caps });
+    }
+    expect(readStoreHistory(db, 'synthetic').products[0]!.offers[0]!.inventory).toEqual([
+      { t: dayMs(0), state: 0 }, { t: dayMs(1), state: 4 }, { t: dayMs(3), state: 0 }, { t: dayMs(4), state: null },
+    ]);
+  });
 });
 
 describe('inventory retention', () => {
@@ -274,7 +318,7 @@ describe('inventory retention', () => {
       importSnapshot(db, syntheticSnapshot(day(d), [{ id: 'a', quantity: 100 - d * 7 }]), { capabilities: caps });
     }
     expect(countRows(db, 'inventory_samples')).toBe(10);
-    const r = compactInventory(db, { retentionDays: 5, now: () => new Date(dayMs(10)) });
+    const r = compactInventory(db, { storeId: 'synthetic', retentionDays: 5, now: () => new Date(dayMs(10)) });
     // cutoff = day 5; samples on days 0..3 compacted, day 4 kept as the carry-in point
     expect(r.samplesCompacted).toBe(4);
     expect(r.rollupsWritten).toBe(4);

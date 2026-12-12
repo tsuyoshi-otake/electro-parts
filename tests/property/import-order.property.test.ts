@@ -18,7 +18,7 @@ interface ProductState {
   price: number;
   unit: string;
   availability: 'in_stock' | 'out_of_stock' | 'low_stock';
-  quantity: number | null;
+  quantity: number | null | 'unobserved';
   name: string;
 }
 type RunStates = [ProductState | null, ProductState | null, ProductState | null];
@@ -29,7 +29,7 @@ const productStateArb: fc.Arbitrary<ProductState | null> = fc.option(
     price: fc.constantFrom(100, 120, 150),
     unit: fc.constantFrom('1個', '1袋'),
     availability: fc.constantFrom('in_stock', 'out_of_stock', 'low_stock') as fc.Arbitrary<'in_stock' | 'out_of_stock' | 'low_stock'>,
-    quantity: fc.constantFrom<number | null>(null, 0, 5, 9),
+    quantity: fc.constantFrom<number | null | 'unobserved'>(null, 0, 5, 9, 'unobserved'),
     name: fc.constantFrom('A', 'B'),
   }),
   { nil: null },
@@ -107,7 +107,7 @@ describe('SQLite import is order independent', () => {
             reduceInOrder(availObs, (a, b) => a.state === b.state && a.quantitySemantics === b.quantitySemantics),
           );
           // inventory
-          const invObs = observations.map((o) => ({ t: o.t, state: o.state.quantity }));
+          const invObs = observations.flatMap((o) => o.state.quantity === 'unobserved' ? [] : [{ t: o.t, state: o.state.quantity }]);
           expect(product!.offers[0]!.inventory).toEqual(reduceInOrder(invObs, (a, b) => a === b));
           // prices per unit basis
           for (const unit of ['1個', '1袋']) {

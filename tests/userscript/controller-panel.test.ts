@@ -336,6 +336,70 @@ describe('history panel controller', () => {
     expect(document.getElementById(HOST_ELEMENT_ID)).toBeNull();
   });
 
+  it.each([
+    { name: 'only quantity changed', quantity: 1, statusChanged: false, quantityChanged: true },
+    { name: 'status changed after the last recorded count', quantity: 20, statusChanged: true, quantityChanged: false },
+    { name: 'no count was read on the next run', quantity: 20, statusChanged: false, quantityChanged: false },
+    { name: 'zero is a count', quantity: 0, statusChanged: false, quantityChanged: true },
+    { name: 'the last count is explicitly absent', quantity: null, statusChanged: true, quantityChanged: true },
+  ])('dates the status and count independently when $name (#132)', async ({ quantity, statusChanged, quantityChanged }) => {
+    page();
+    const host = hostWithData();
+    const product = sampleProduct();
+    const offer = product.offers[0]!;
+    const { firstSeenAt, lastSeenAt } = product.product;
+    if (!statusChanged) offer.availability = [[firstSeenAt, 'in_stock', true, 'site_reported', '在庫あり']];
+    offer.inventory.points = [[firstSeenAt, 20]];
+    if (quantityChanged) offer.inventory.points.push([lastSeenAt, quantity]);
+    offer.inventory.totalPoints = offer.inventory.points.length;
+    host.routes.set(`${BASE}/${productPath('teststore', 'P1')}`, json(product));
+    const handle = await mount(host);
+    const root = document.getElementById(HOST_ELEMENT_ID)!.shadowRoot!;
+    const stock = [...root.querySelectorAll('.stats-col dt')].find((dt) => dt.textContent === '最新の在庫表示')!.parentElement!;
+    expect(stock.textContent).toContain(`在庫あり · ${statusChanged ? '2026-09-06' : '2026-08-02'}`);
+    if (quantity === null) expect(stock.textContent).not.toContain('在庫数');
+    else expect(stock.querySelector('.sub')?.textContent).toBe(`在庫数 ${quantity} · ${quantityChanged ? '2026-09-06' : '2026-08-02'} 記録`);
+    handle.destroy();
+  });
+
+  it('selects an old variant as history and restores active pricing when switching back (#130)', async () => {
+    page();
+    const host = hostWithData();
+    const product = sampleProduct();
+    const active = product.offers[0]!;
+    const retired = structuredClone(active);
+    retired.externalOfferId = 'retired';
+    retired.presence.push([product.product.lastSeenAt, 0]);
+    retired.availability.pop();
+    retired.inventory.points.pop();
+    retired.inventory.totalPoints = 1;
+    const segment = retired.segments[0]!;
+    segment.presence = retired.presence;
+    segment.points.pop();
+    segment.stats.current = { state: 'exact', minAmountMinor: 1150, maxAmountMinor: 1150 };
+    segment.stats.currentSinceAt = product.product.firstSeenAt;
+    product.offers.push(retired);
+    host.routes.set(`${BASE}/${productPath('teststore', 'P1')}`, json(product));
+    const handle = await mount(host);
+    const root = document.getElementById(HOST_ELEMENT_ID)!.shadowRoot!;
+    const selectOffer = (id: string) => {
+      const select = root.querySelector<HTMLSelectElement>('select[aria-label="バリエーション"]')!;
+      select.value = id;
+      select.dispatchEvent(new Event('change'));
+    };
+    selectOffer('retired');
+    expect(root.querySelector('.hero-value')?.textContent).toContain('￥1,150');
+    expect(root.querySelector('.badge')?.textContent).toContain('バリエーションは未掲載');
+    expect(shadowText()).toContain('掲載時の記録価格');
+    expect(shadowText()).toContain('掲載時の在庫表示');
+    expect(shadowText()).not.toMatch(/現在掲載中|現在の記録価格|最新の在庫表示/);
+    selectOffer(active.externalOfferId);
+    expect(root.querySelector('.hero-value')?.textContent).toContain('￥1,200');
+    expect(shadowText()).toContain('現在掲載中');
+    expect(root.querySelector('.badge')?.textContent).toBe('最新');
+    handle.destroy();
+  });
+
   it('applies the layout declarations the adapter attaches to the mount point', async () => {
     page();
     const buy = document.getElementById('buy')!;

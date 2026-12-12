@@ -8,6 +8,8 @@ import { transaction, type Db } from './connection.ts';
  * compacted.
  */
 export interface InventoryRetentionOptions {
+  /** Only this store's samples are subject to its retention policy. */
+  storeId: string;
   /** Raw samples newer than this many days are kept as-is. */
   retentionDays: number;
   now?: () => Date;
@@ -30,11 +32,13 @@ export function compactInventory(db: Db, options: InventoryRetentionOptions): Co
     const rows = db
       .prepare(
         `SELECT s.offer_id, s.observed_at, s.quantity FROM inventory_samples s
-         WHERE s.observed_at < ?
+         JOIN offers o ON o.offer_id = s.offer_id
+         JOIN products p ON p.product_id = o.product_id
+         WHERE p.store_id = ? AND s.observed_at < ?
            AND s.observed_at < (SELECT MAX(observed_at) FROM inventory_samples x WHERE x.offer_id = s.offer_id AND x.observed_at < ?)
          ORDER BY s.offer_id, s.observed_at`,
       )
-      .all(cutoff, cutoff) as { offer_id: number; observed_at: number; quantity: number | null }[];
+      .all(options.storeId, cutoff, cutoff) as { offer_id: number; observed_at: number; quantity: number | null }[];
     const upsert = db.prepare(
       `INSERT INTO inventory_rollups(offer_id, day, min_quantity, max_quantity, last_quantity, sample_count) VALUES (?, ?, ?, ?, ?, 1)
        ON CONFLICT(offer_id, day) DO UPDATE SET

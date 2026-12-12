@@ -36,6 +36,48 @@ function product(files: ProductFileV1[], pageKey: string): ProductFileV1 {
 }
 
 describe('generateStoreDataset', () => {
+  it.each([30, 90, 365] as const)('excludes product gaps from d%i prices and resumes at the relisting (#130)', (days) => {
+    const db = dbWith([
+      [day(0), [{ id: 'a', price: 100 }, { id: 'b', price: 200 }]],
+      [day(1), [{ id: 'control' }]],
+      [day(days + 2), [{ id: 'a', price: 250 }, { id: 'control' }]],
+    ]);
+    try {
+      const { products } = generateStoreDataset(readStoreHistory(db, 'synthetic'), gen);
+      const a = product(products, 'a').offers[0]!.segments[0]!;
+      const b = product(products, 'b').offers[0]!.segments[0]!;
+      const window = `d${days}` as const;
+      expect(a.stats.windows[window]).toEqual({ minMinor: 250, maxMinor: 250 });
+      expect(b.stats.windows[window]).toBeNull();
+      expect(a.presence).toEqual([[dayMs(0), 1], [dayMs(1), 0], [dayMs(days + 2), 1]]);
+      expect(b.presence).toEqual([[dayMs(0), 1], [dayMs(1), 0]]);
+      expect(b.stats.observedMinMinor).toBe(200);
+    } finally { db.close(); }
+  });
+
+  it('intersects product, variant and unit gaps even when the price never changes (#130)', () => {
+    const blue = { offerId: 'blue', price: 100 };
+    const red = { offerId: 'red', price: 200 };
+    const both = { id: 'a', offers: [blue, red] };
+    const db = dbWith([
+      [day(0), [both]],
+      [day(1), [{ id: 'a', offers: [red] }]],
+      [day(2), [{ id: 'control' }]],
+      [day(3), [{ id: 'a', offers: [{ ...blue, unit: 'pack' }, red] }]],
+      [day(4), [both]],
+      [day(5), [{ id: 'control' }]],
+      [day(6), [both]],
+    ]);
+    try {
+      const { products } = generateStoreDataset(readStoreHistory(db, 'synthetic'), gen);
+      const offer = product(products, 'a').offers.find((o) => o.externalOfferId === 'blue')!;
+      const single = offer.segments.find((s) => s.basis.unitLabel === '1個')!;
+      expect(single.presence).toEqual([[dayMs(0), 1], [dayMs(1), 0], [dayMs(4), 1], [dayMs(5), 0], [dayMs(6), 1]]);
+      expect(single.points).toHaveLength(1);
+      expect(offer.segments.find((s) => s.basis.unitLabel === 'pack')!.presence).toEqual([[dayMs(3), 1], [dayMs(4), 0]]);
+    } finally { db.close(); }
+  });
+
   it('produces contract-valid files with segments per basis, presence gaps and stats', () => {
     const db = dbWith([
       [day(0), [{ id: 'a', price: 100, quantity: 10 }, { id: 'b', price: 50 }]],

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openDatabase } from '../../src/db/connection.ts';
 import { STATE_DB_FILE_NAME, verifyStateDir } from '../../src/db/finalize.ts';
+import { SQLITE_SCHEMA_VERSION } from '../../src/db/migrations/index.ts';
 import { parsePipelineConfig, type PipelineConfig } from '../../src/pipeline/config.ts';
 import { downloadState, PreviousStateUnavailableError, type FetchLike } from '../../src/pipeline/previousState.ts';
 import { reportToMarkdown } from '../../src/pipeline/report.ts';
@@ -133,7 +134,7 @@ describe('pipeline state machine', () => {
     const r = await run(false);
     expect(r.report.outcome).toBe('published');
     expect(r.report.mode).toBe('incremental');
-    expect(r.report.stages[0]!.details).toMatchObject({ previousRuns: 1, schema: '2→2' });
+    expect(r.report.stages[0]!.details).toMatchObject({ previousRuns: 1, schema: `${SQLITE_SCHEMA_VERSION}→${SQLITE_SCHEMA_VERSION}` });
     expect(r.report.stages[2]!.details).toMatchObject({ missingProducts: 1, newProducts: 1, primaryPriceChanges: 1, sanityErrors: 0 });
     expect(r.report.stages[3]!.details).toMatchObject({ status: 'imported', productsTotal: 42, productsNew: 1, productsAbsent: 1, changedPricePoints: 2 });
     const product = JSON.parse(await readFile(path.join(root, 'site', 'data', 'v1', 'stores', 'akizuki', 'products', '100003.json'), 'utf8'));

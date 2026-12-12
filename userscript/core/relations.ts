@@ -149,6 +149,14 @@ function presentAtEnd(points: readonly [number, 0 | 1][]): boolean {
   return points[points.length - 1]?.[1] === 1;
 }
 
+/** A historical offer or basis can still be selected after its parent was last seen. */
+export function listingStatus(product: ProductFileV1, offer: OfferV1 | null, segment?: SegmentV1): 'listed' | 'product_absent' | 'offer_absent' | 'segment_absent' {
+  if (!product.product.listed) return 'product_absent';
+  if (offer && !presentAtEnd(offer.presence)) return 'offer_absent';
+  if (segment && !presentAtEnd(segment.presence)) return 'segment_absent';
+  return 'listed';
+}
+
 /** Current offer first; for an unlisted product, the most recently listed offer. */
 export function currentOffer(product: ProductFileV1): OfferV1 | null {
   const present = product.offers.filter((offer) => presentAtEnd(offer.presence));
@@ -174,12 +182,12 @@ export function storePriceRank(entry: RelatedEntry): { currency: string | null; 
   const quote = primaryQuote(product, entry.target);
   if (!quote) return { currency: null, stockTier: UNLISTED_TIER, amountMinor: null, observedAt: product.product.lastSeenAt };
   const last = quote.offer.availability[quote.offer.availability.length - 1];
-  const listed = product.product.listed && presentAtEnd(quote.offer.presence);
+  const listed = listingStatus(product, quote.offer, quote.segment) === 'listed';
   return {
     currency: quote.segment.basis.currency,
     stockTier: !listed ? UNLISTED_TIER : last ? STOCK_TIER[last[1]] : STOCK_TIER.unknown,
     amountMinor: quote.segment.stats.current.minAmountMinor,
-    observedAt: product.product.lastSeenAt,
+    observedAt: listed ? product.product.lastSeenAt : quote.segment.stats.currentSinceAt,
   };
 }
 
@@ -232,13 +240,14 @@ export function comparisonEligibility(current: ProductFileV1, segment: SegmentV1
   if (!matchesRelationProduct(relation.products[sourceIndex], current) || !matchesRelationProduct(entry.target, state.product)) return reject('登録時から商品情報が変わったため再確認が必要');
   if (relation.pricePolicy === null) return reject('販売単位・付属品等の比較条件が未確認');
   const otherProduct = state.product;
-  const own = primaryQuote(current);
-  const other = primaryQuote(otherProduct);
+  const own = primaryQuote(current, relation.products[sourceIndex]);
+  const other = primaryQuote(otherProduct, entry.target);
   const currentOffers = current.offers.filter((offer) => presentAtEnd(offer.presence));
   const otherCurrentOffers = otherProduct.offers.filter((offer) => presentAtEnd(offer.presence));
   if (currentOffers.length !== 1 || otherCurrentOffers.length !== 1 || !own || !other || own.segment !== segment) return reject('バリエーション・価格の種類が異なるため参考表示');
-  if (!current.product.listed || !otherProduct.product.listed || !presentAtEnd(own.offer.presence) || !presentAtEnd(other.offer.presence)
-    || !presentAtEnd(segment.presence) || !presentAtEnd(other.segment.presence)) return reject('最新の観測では掲載されていない価格です');
+  if (listingStatus(current, own.offer, segment) !== 'listed' || listingStatus(otherProduct, other.offer, other.segment) !== 'listed') {
+    return reject('最新の観測では掲載されていない価格です');
+  }
   const basis = segment.basis;
   const targetBasis = other.segment.basis;
   const policy = relation.pricePolicy;

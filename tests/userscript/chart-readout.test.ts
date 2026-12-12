@@ -37,6 +37,23 @@ function scaleFrom(a: SVGCircleElement, ta: number, b: SVGCircleElement, tb: num
 }
 
 describe('pointer readout on the single-store price chart (#76)', () => {
+  it.each(['single', 'comparison'])('never shows the previous price at an absent final observation on the %s chart (#130)', (kind) => {
+    const series = {
+      id: 'a', label: 'A', start: t(0), end: t(8),
+      points: [[t(0), 'exact', 100, 100]] as PricePointV1[],
+      presence: [[t(0), 1], [t(8), 0]] as PresencePointV1[],
+    };
+    const options = { width: 640, height: 200, currency: 'JPY', start: series.start, end: series.end };
+    const svg = onPage(kind === 'single'
+      ? buildStepChart(document, series.points, series.presence, options)
+      : buildComparisonChart(document, [series], options));
+    pointer(svg, 'pointermove', 320);
+    expect(lines(svg)[1]).toContain('￥100');
+    pointer(svg, 'pointermove', 639);
+    expect(lines(svg)[1]).toContain('価格の記録なし');
+    expect(markers(svg)).toHaveLength(0);
+  });
+
   const points: PricePointV1[] = [[t(0), 'exact', 100, 100], [t(6), 'range', 90, 110]];
   const presence: PresencePointV1[] = [[t(0), 1], [t(2), 0], [t(3), 1]];
   const chart = () => {
@@ -111,6 +128,19 @@ describe('pointer readout on the single-store price chart (#76)', () => {
 });
 
 describe('pointer readout on the store comparison chart (#76)', () => {
+  it('shows the same price on a final-day relisting, without bridging the gap (#130)', () => {
+    const svg = onPage(buildComparisonChart(document, [{
+      id: 'a', label: 'A', start: t(2), end: t(8),
+      points: [[t(0), 'exact', 100, 100]], presence: [[t(0), 1], [t(2), 0], [t(8), 1]],
+    }], { width: 640, height: 200, currency: 'JPY' }));
+    expect(svg.querySelector('.eph-line')).toBeNull();
+    expect(svg.querySelectorAll('circle.eph-dot')).toHaveLength(1);
+    pointer(svg, 'pointermove', 320);
+    expect(lines(svg)[1]).toBe('価格の記録なし');
+    pointer(svg, 'pointermove', 639);
+    expect(lines(svg)[1]).toBe('￥100');
+  });
+
   const chart = () => {
     const svg = onPage(buildComparisonChart(document, [
       { id: 'a', label: 'A', start: t(0), end: t(8), points: [[t(0), 'exact', 100, 100], [t(8), 'exact', 110, 110]], presence: [[t(0), 1]] },

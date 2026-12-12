@@ -44,6 +44,45 @@ describe('cross-store comparison panel', () => {
     expect(f.text()).not.toContain('￥100');
   });
 
+  it('labels a retired price basis separately from its still-listed offer (#130)', () => {
+    const f = setup();
+    f.segment.presence.push([f.current.product.lastSeenAt, 0]);
+    f.draw();
+    expect(f.shadow.querySelector('.badge')?.textContent).toContain('価格条件は未掲載');
+    expect(f.shadow.querySelector('.current-price')?.textContent).toContain('掲載時の記録価格');
+    expect(f.shadow.querySelector('.current-price')?.textContent).not.toMatch(/最終観測|観測時の在庫/);
+    expect(f.text()).not.toMatch(/現在掲載中|最新の在庫表示|記録価格差/);
+  });
+
+  it('starts the displayed price duration again on relisting even at an unchanged price (#130)', () => {
+    const f = setup();
+    const first = f.current.product.firstSeenAt;
+    const latest = f.current.product.lastSeenAt;
+    f.segment.presence = [[first, 1], [first + 86_400_000, 0], [latest, 1]];
+    f.segment.points = [[first, 'exact', 1200, 1200]];
+    f.segment.stats.currentSinceAt = first;
+    f.segment.stats.previousDistinct = null;
+    f.draw();
+    expect(f.shadow.querySelector('.current-price .hero-meta')?.textContent).toBe('2026-09-06 から');
+  });
+
+  it('never borrows the active variant’s date, stock or comparison for a reviewed retired variant (#130)', () => {
+    const f = setup();
+    const old = structuredClone(f.other.offers[0]!);
+    old.externalOfferId = 'retired';
+    old.sku = 'OLD';
+    old.presence.push([f.other.product.lastSeenAt, 0]);
+    old.segments[0]!.stats.currentSinceAt = f.other.product.firstSeenAt;
+    f.other.offers.push(old);
+    f.entry.target.offer = { id: old.externalOfferId, sku: old.sku, name: 'old' };
+    f.draw();
+    const price = f.shadow.querySelector('.store-price')!;
+    expect(price.textContent).toContain('最新の観測では未掲載');
+    expect(price.textContent).toContain('価格記録 2026-08-02');
+    expect(price.textContent).not.toMatch(/最終観測|観測時の在庫|記録価格差/);
+    expect(f.shadow.querySelector('.eph-comparison-chart')).toBeNull();
+  });
+
   it('shows reviewed family differences in the current-to-other direction on both stores', () => {
     const relation = PRODUCT_RELATIONS.find(r => r.id === 'a116132-s8171')!;
     const parent = document.createElement('div');
