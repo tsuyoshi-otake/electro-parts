@@ -124,9 +124,17 @@ async function saveDraft(page: Page): Promise<void> {
   await page.getByText(SAVING).first().waitFor({ state: 'hidden', timeout: 30_000 });
 }
 
+/** The dashboard label may contain three copies of the caption (#156).
+ * Keep the match exact and strict: two visible matches must fail before a write. */
+function fieldBox(page: Page, { label }: Field) {
+  return page.getByLabel(label, { exact: true })
+    .or(page.getByLabel(label.repeat(3), { exact: true }))
+    .and(page.locator('textarea:visible'));
+}
+
 async function putField(page: Page, field: Field, text: string): Promise<void> {
   await openTab(page, field.tab);
-  const box = page.getByLabel(field.label, { exact: true });
+  const box = fieldBox(page, field);
   await box.fill(text);
   await box.blur();
   await saveDraft(page);
@@ -136,7 +144,7 @@ async function putField(page: Page, field: Field, text: string): Promise<void> {
 /** Reads the field from a freshly loaded tab: a toast or a pause proves nothing about what the dashboard kept. */
 async function holdsText(page: Page, field: Field, text: string): Promise<boolean> {
   await openTab(page, field.tab);
-  const value = await page.getByLabel(field.label, { exact: true }).inputValue();
+  const value = await fieldBox(page, field).inputValue();
   const same = value === text;
   console.log(`${same ? 'same   ' : 'DIFFERS'} ${field.label} (${[...value].length} chars)`);
   return same;

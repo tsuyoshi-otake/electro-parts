@@ -27,14 +27,21 @@ interface StandIn {
   saves: number;
 }
 
-async function standIn(page: Page, options: { ignoring?: string; savedToast?: boolean } = {}): Promise<StandIn> {
+async function standIn(page: Page, options: { ignoring?: string; savedToast?: boolean; repeated?: boolean; duplicate?: boolean } = {}): Promise<StandIn> {
   const state: StandIn = { server: Object.fromEntries(LABELS.map((l) => [l, `old text of ${l}`])), saves: 0 };
   let inFlight = 0;
   const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const tabPage = (tab: keyof typeof TABS) => `<!doctype html><meta charset="utf-8"><body>
 <header><span>ステータス: 公開済み - 一般公開</span> <button id="save">下書きとして保存する</button></header>
 <div id="toast"></div>
-${TABS[tab].map((label, i) => `<label for="f${i}">${label}</label><textarea id="f${i}" data-label="${label}">${escape(state.server[label]!)}</textarea>`).join('\n')}
+${TABS[tab].map((label, i) => {
+    const value = escape(state.server[label]!);
+    if (!options.repeated) return `<label for="f${i}">${label}</label><textarea id="f${i}" data-label="${label}">${value}</textarea>`;
+    return `<span id="caption${i}">${`<span>${label}</span>`.repeat(3)}</span>
+      <textarea aria-labelledby="caption${i}" data-label="${label}">${value}</textarea>`;
+  }).join('\n')}
+${options.repeated ? `<textarea aria-label="${options.duplicate ? '説明' : '説明の補足'}" data-label="extra">keep</textarea>
+  <textarea hidden aria-label="説明" data-label="hidden">keep</textarea>` : ''}
 <script>
   const toast = document.getElementById('toast'), button = document.getElementById('save');
   const SAVED = ${JSON.stringify(options.savedToast === false ? '' : 'アイテムが保存されました。')};
@@ -95,6 +102,19 @@ test('fill ends with every field holding the listing document, although saves la
   expect(await fill(page)).toEqual([]);
   expect(state.server).toEqual(want);
   expect(await check(page)).toBe(0);
+});
+
+test('fill and check recognize repeated captions without touching adjacent or hidden fields', async ({ page }) => {
+  const state = await standIn(page, { repeated: true });
+  expect(await fill(page)).toEqual([]);
+  expect(state.server).toEqual({ ...WANT_OF(await wanted()), extra: 'keep', hidden: 'keep' });
+  expect(await check(page)).toBe(0);
+});
+
+test('two visible matches stop the transfer before any save', async ({ page }) => {
+  const state = await standIn(page, { repeated: true, duplicate: true });
+  await expect(fill(page)).rejects.toThrow(/strict mode violation/);
+  expect(state.saves).toBe(0);
 });
 
 test('fill on a dashboard that already holds the texts saves nothing', async ({ page }) => {
