@@ -306,15 +306,6 @@
     "reviewedAt": "2026-11-02"
   },
   {
-    "key": "sengoku/5A8C-CJLH",
-    "fingerprint": "7aba81c162be8f7453d5dcf02c93c29e12029f1bb5d639cc1f67986a96c7cf9b",
-    "codes": [
-      "TLP624"
-    ],
-    "evidence": "名前ベース探索（0.6.5、#49）で見つけた組の探索キー。型番欄に型番がない。TLP624は秋月電子「フォトカプラー TLP624」と商品名の共通語「TLP624」（名前の類似度0.762）。同一性は組ごとのレビューで判定する。",
-    "reviewedAt": "2026-11-02"
-  },
-  {
     "key": "sengoku/5AFT-MJKB",
     "fingerprint": "78a7dc50f0542d55c98282d144f5e8e0149f65666e879a9052d6132f2af3cb8b",
     "codes": [

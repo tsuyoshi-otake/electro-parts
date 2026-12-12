@@ -11,6 +11,9 @@ test('M5Stack extension selects USD variants, shows a daily yen reference and pr
     args:['--enable-gpu',`--disable-extensions-except=${E2E_EXTENSION_DIR}`,`--load-extension=${E2E_EXTENSION_DIR}`]});
   try {
     const requests:string[]=[];const rateRequests:string[]=[];
+    // These two S014-IF listings were added after the saved store snapshots (#158).
+    const root = '/electro-parts/data/v1/stores/';
+    const peers = [root+'sengoku/products/EEHD-6ZRW.json', root+'switch-science/products/11473.json'];
     // ExchangeRate-API's open endpoint answers with CORS for any origin; the worker reads it without a host permission.
     const last=Math.floor(Date.now()/1000)-3600;
     const rate=JSON.stringify({result:'success',base_code:'USD',time_last_update_unix:last,time_next_update_unix:last+86400,rates:{USD:1,JPY:157.820352}});
@@ -18,7 +21,8 @@ test('M5Stack extension selects USD variants, shows a daily yen reference and pr
     await context.route('**/*',async route=>{
       const u=new URL(route.request().url());
       if(u.hostname==='tsuyoshi-otake.github.io') {
-        requests.push(u.href);
+        requests.push(u.pathname);
+        if (peers.includes(u.pathname)) return route.fulfill({status:404,body:'Not Found'});
         await route.fulfill({contentType:'application/json',body:await readFile(path.join(E2E_SITE_DIR,u.pathname.replace(/^\/electro-parts\//,'')))});
       } else if(u.hostname==='open.er-api.com') {
         rateRequests.push(u.href);
@@ -58,6 +62,8 @@ test('M5Stack extension selects USD variants, shows a daily yen reference and pr
     await expect(details.locator('.rows')).toBeVisible();
     await expect(panel.locator('section')).toHaveAttribute('data-theme','light');
     const originalBody = await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor);
+    const own = [root+'m5stack/manifest.json', root+'m5stack/products/h-m5stamp-lora-module-sx1262.json'];
+    expect([...requests].sort()).toEqual(own);
     await panel.getByLabel('バリエーション').selectOption('50308212326657');
     await expect(panel).toContainText('$7.95');await expect(panel).toContainText('税区分不明');
     await expect(panel.locator('.current-price > .hero-value')).toHaveText('約 ￥1,255');
@@ -67,7 +73,9 @@ test('M5Stack extension selects USD variants, shows a daily yen reference and pr
     await expect(page.locator('html')).toHaveAttribute('data-eph-page-theme','dark');
     await expect(page.locator('body')).toHaveCSS('background-color','rgb(62, 62, 62)');
     expect(await page.locator('img').evaluateAll(images => images.every(img => getComputedStyle(img).filter === 'none'))).toBe(true);
-    expect(requests).toHaveLength(2);
+    await expect(panel.getByText('他店の履歴はまだ記録されていません',{exact:true})).toHaveCount(2);
+    // Neither the unselected S014-I pair nor a repeated history request is allowed.
+    expect([...requests].sort()).toEqual([...own,...peers,root+'sengoku/manifest.json',root+'switch-science/manifest.json'].sort());
     await panel.screenshot({path:'test-results/e2e/m5stack-variant.png'});
     await page.reload();await expect(panel.locator('section')).toHaveAttribute('data-theme','dark');
     await expect(page.locator('body')).toHaveCSS('background-color','rgb(62, 62, 62)');

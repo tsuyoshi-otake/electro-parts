@@ -1571,3 +1571,10 @@ Learning: check each listing claim against the rendering code, not against the p
 ## 2026-12-12 — Dashboard field labels (#156)
 
 - The uploaded 0.7.17 draft timed out on the description before any field changed. Each textarea referenced a caption repeated three times. Use the same strict visible-textarea locator for reading and writing, accepting only the single and tripled captions. Only the three differing fields were written. A new check read all four back correctly and blockers reported the submit button enabled. No review submission.
+
+## 2026-12-12 — Catalogue supplement 0.7.18 (#158)
+
+- Date-based reconstruction of the KSY fixture orphaned a refreshed Akizuki row. Reproduce only the requested store and assert the whole serialized catalogue with later rows intact. Use a synthetic date later than the last supplement. All 1,343 tests passed with the original Pimoroni snapshot.
+- The ZIP exposed the Maker Pi RP2040 links and the HUSKYLENS 2 storage difference on the retailer page. Read displayed copy inside the shadow tree. The host element alone returns no panel text.
+
+- #158 CI on 70d8364 reached the new S014-IF histories. The saved site predates both listings, so reading the file directly failed. Return a Pages-style 404 for exactly those two expected paths and check that no other variant is requested.

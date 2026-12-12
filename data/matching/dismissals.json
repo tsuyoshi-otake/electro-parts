@@ -757,5 +757,27 @@
     "evidence": "類似候補（共通語幹: TP-01）。M5Stack公式「TriviaPOD」（型番TP-01-A）とPimoroni「TinyPICO V3 - ESP32 Dev Board」（販売元Unexpected Maker、SKU TP-01）は、メーカーも商品も異なり、型番の語幹TP-01が重なるだけのため代替品にならない。",
     "reviewedAt": "2026-11-10",
     "reviewerModel": "Claude Fable 5.2"
+  },
+  {
+    "products": [
+      "switch-science/3792",
+      "m5stack/h-chain-captain-dev-kit-esp32-s3"
+    ],
+    "fingerprint": "33e4b0ac6f350496922273f9131861ec9ecb37a39cd2b4691bfe14545e705fe1",
+    "decision": "different",
+    "evidence": "C160は型番の先頭だけが共通。SSのUSB 2.0のA-C接続ケーブルとM5StackのChain Captain開発キットは製造元・用途とも異なる。",
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
+  },
+  {
+    "products": [
+      "switch-science/6572",
+      "m5stack/h-chain-captain-dev-kit-esp32-s3"
+    ],
+    "fingerprint": "668405942198d88e7d3a9a6c07bb3ed1a911e9aa0a31390e9613c940d4940ed7",
+    "decision": "different",
+    "evidence": "C160は型番の先頭だけが共通。SSのスイッチ付きUSB Type-C給電ケーブルとM5StackのChain Captain開発キットは製造元・用途とも異なる。",
+    "reviewedAt": "2026-12-12",
+    "reviewerModel": "GPT-6 (Codex)"
   }
 ]

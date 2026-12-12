@@ -28,7 +28,48 @@ const dismissals = JSON.parse(read('dismissals.json')) as Dismissal[];
 const result = generate(catalog, legacy, reviews, families, aliases, dismissals);
 const byId = new Map(result.relations.map(r => [r.id, r]));
 
+// Keep later replacements for other stores intact. Filtering the entire catalogue by
+// the import date can orphan a retired row in an unrelated store's first source.
+function expectOriginalStore(storeId: string, file: string, snapshot: SnapshotListings): void {
+  const others = { ...catalog, sources: catalog.sources.filter(s => s.storeId !== storeId),
+    listings: catalog.listings.filter(p => p.storeId !== storeId) };
+  const rebuilt = appendStore(others, storeId, file, snapshot);
+  const sourceIndex = catalog.sources.findIndex(s => s.storeId === storeId);
+  const first = catalog.sources[sourceIndex]!;
+  const offset = catalog.listings.findIndex(p => p.storeId === storeId);
+  expect(first.retired ?? []).toEqual([]);
+  expect(rebuilt.sources.at(-1)).toEqual(first);
+  const rows = rebuilt.listings.slice(others.listings.length);
+  expect(rows).toEqual(catalog.listings.filter(p => p.storeId === storeId && p.observedAt === first.observedAt));
+  const restored = { ...catalog, sources: [...catalog.sources], listings: [...catalog.listings] };
+  restored.sources[sourceIndex] = rebuilt.sources.at(-1)!;
+  restored.listings.splice(offset, first.count, ...rows);
+  expect(serializeCatalog(restored)).toBe(read('catalog.jsonl'));
+}
+
 describe('reproducible reviewed matching pipeline', () => {
+  it('keeps the December identity, variant, similarity and price decisions separate (#158)', () => {
+    const id = (...key: string[]): string => JSON.stringify(key);
+    expect(byId.get('a116939-s7285')).toMatchObject({ kind: 'same_product', reviewStatus: 'verified', pricePolicy: null });
+    const maker = byId.get(id('akizuki', '116939', 'pimoroni', 'h-maker-pi-rp2040'))!;
+    expect(maker.products[1].offer?.sku).toBe('MAKER-PI-RP2040');
+    for (const [pageKey, sku, offerId] of [['11472', 'S014-I', '50308212293889'], ['11473', 'S014-IF', '50308212326657']] as const) {
+      const row = byId.get(id('switch-science', pageKey, 'm5stack', 'h-m5stamp-lora-module-sx1262'))!;
+      expect(row.products[1].offer).toMatchObject({ id: offerId, sku });
+      expect(row.pricePolicy).toBeNull();
+    }
+    expect(byId.get('a132270-s10885')).toMatchObject({
+      kind: 'similar_product', differences: expect.arrayContaining(['システムストレージ: microSD ↔ eMMC']), pricePolicy: null,
+    });
+    expect(byId.get(id('akizuki', '107777', 'sengoku', '5A8C-CJLH'))).toMatchObject({
+      kind: 'similar_product', differences: expect.arrayContaining(['回路数: 2回路 ↔ 1回路']),
+    });
+    expect(byId.get('a132375-s11364')).toMatchObject({ kind: 'unresolved', reviewStatus: 'needs_review' });
+    expect(byId.get(id('akizuki', '131721', 'sengoku', '3857-M55A'))?.kind).toBe('unresolved');
+    expect(byId.has(id('akizuki', '129331', 'pimoroni', 'h-raspberry-pi-5-camera-and-display-adapter-cables'))).toBe(false);
+    expect(result.relations.filter(r => r.pricePolicy).map(r => r.id)).toEqual(['a117209-s6262', 'a118114-s9000']);
+  });
+
   it('rejects another existing variant even when it belongs to the same page', () => {
     const candidate = result.candidates.find(c => c.products[0].storeId === 'switch-science' && c.products[0].pageKey === '5208' && c.products[1].storeId === 'm5stack')!;
     const review = structuredClone(reviews.find(r => r.id === candidate.id)!);
@@ -37,22 +78,22 @@ describe('reproducible reviewed matching pipeline', () => {
   });
   it('searches every store pair and preserves distinct variants on a shared official product page', () => {
     expect(result.report.byStorePair).toEqual({
-      'akizuki/switch-science': { candidates: 488, verified: 430, unresolved: 35, pending: 0 },
+      'akizuki/switch-science': { candidates: 493, verified: 434, unresolved: 36, pending: 0 },
       'akizuki/m5stack': { candidates: 24, verified: 22, unresolved: 2, pending: 0 },
       'akizuki/ksy': { candidates: 131, verified: 127, unresolved: 4, pending: 0 },
-      'akizuki/sengoku': { candidates: 1018, verified: 890, unresolved: 76, pending: 0 },
-      'switch-science/m5stack': { candidates: 547, verified: 541, unresolved: 4, pending: 0 },
+      'akizuki/sengoku': { candidates: 1023, verified: 894, unresolved: 77, pending: 0 },
+      'switch-science/m5stack': { candidates: 560, verified: 554, unresolved: 4, pending: 0 },
       'switch-science/ksy': { candidates: 218, verified: 212, unresolved: 6, pending: 0 },
-      'switch-science/sengoku': { candidates: 1249, verified: 1191, unresolved: 11, pending: 0 },
+      'switch-science/sengoku': { candidates: 1270, verified: 1212, unresolved: 11, pending: 0 },
       'm5stack/ksy': { candidates: 9, verified: 9, unresolved: 0, pending: 0 },
-      'm5stack/sengoku': { candidates: 397, verified: 394, unresolved: 1, pending: 0 },
-      'ksy/sengoku': { candidates: 161, verified: 157, unresolved: 4, pending: 0 },
+      'm5stack/sengoku': { candidates: 415, verified: 412, unresolved: 1, pending: 0 },
+      'ksy/sengoku': { candidates: 162, verified: 158, unresolved: 4, pending: 0 },
       // Pimoroni, the sixth store (#94): the pairs its saved catalogue adds, every one reviewed.
-      'akizuki/pimoroni': { candidates: 184, verified: 178, unresolved: 5, pending: 0 },
+      'akizuki/pimoroni': { candidates: 185, verified: 179, unresolved: 5, pending: 0 },
       'switch-science/pimoroni': { candidates: 1010, verified: 998, unresolved: 11, pending: 0 },
       'm5stack/pimoroni': { candidates: 77, verified: 77, unresolved: 0, pending: 0 },
       'ksy/pimoroni': { candidates: 170, verified: 168, unresolved: 2, pending: 0 },
-      'sengoku/pimoroni': { candidates: 327, verified: 322, unresolved: 3, pending: 0 },
+      'sengoku/pimoroni': { candidates: 328, verified: 323, unresolved: 3, pending: 0 },
     });
     const strips = result.relations.filter(r => r.products[0].storeId === 'switch-science' && ['5208','5209'].includes(r.products[0].pageKey) && r.products[1].storeId === 'm5stack');
     expect(strips).toHaveLength(2);
@@ -71,20 +112,20 @@ describe('reproducible reviewed matching pipeline', () => {
     expect(discoverCatalog({...catalog, listings: [...catalog.listings].reverse()}, ...discoveryTiers(catalog, aliases)).map(c => c.id)).toEqual(result.candidates.map(c => c.id));
   });
   it('searches every pinned listing and accounts for every candidate without automatic promotion', () => {
-    // 44,518 rows of the five earlier stores plus the Pimoroni catalogue (#94): 2,854 rows and 1,718 pairs, one per Pimoroni candidate of the store pairs above.
-    expect(catalog.listings).toHaveLength(47372);
-    expect(result.candidates).toHaveLength(6010);
+    // The 2026-12-12 supplement adds 334 new rows and refreshes two existing rows (#158).
+    expect(catalog.listings).toHaveLength(47706);
+    expect(result.candidates).toHaveLength(6075);
     expect(result.report.pending).toEqual([]);
     expect(reviews.filter(r => r.decision === 'rejected')).toHaveLength(130);
-    expect(reviews.filter(r => r.decision === 'unresolved')).toHaveLength(164);
-    expect(result.report).toMatchObject({ sameVerified: 5716, similarVerified: 1581, pricePolicies: 2 });
-    expect(Object.values(result.report.byBrand).reduce((n, b) => n + b.candidates, 0)).toBe(6010);
+    expect(reviews.filter(r => r.decision === 'unresolved')).toHaveLength(166);
+    expect(result.report).toMatchObject({ sameVerified: 5779, similarVerified: 1596, pricePolicies: 2 });
+    expect(Object.values(result.report.byBrand).reduce((n, b) => n + b.candidates, 0)).toBe(6075);
     expect(result.report.byBrand['Seeed']!.accepted).toBeGreaterThan(30);
     expect(result.report.byBrand['Raspberry Pi Trading']!.accepted).toBeGreaterThan(40);
     expect(result.report.byBrand['Arduino']!.accepted).toBeGreaterThan(25);
     const unreviewed = generate(catalog, [], [], [], aliases);
     expect(unreviewed.relations).toEqual([]);
-    expect(unreviewed.report.pending).toHaveLength(6010);
+    expect(unreviewed.report.pending).toHaveLength(6075);
   });
 
   it('generates the store labels as their own module, so the table is not needed to name a store', () => {
@@ -474,20 +515,27 @@ describe('indexed candidate discovery', () => {
 describe('catalogue supplements', () => {
   const m5 = catalog.listings.filter(p => p.storeId === 'm5stack');
   const target = result.candidates.find(c => c.products[1].storeId === 'm5stack' && byId.has(c.id))!.products[1];
-  const later = '2026-11-01T00:00:00.000Z';
+  const latest = Math.max(...catalog.sources.filter(s => s.storeId === 'm5stack').map(s => Date.parse(s.observedAt)));
+  const later = new Date(latest + 86_400_000).toISOString();
   const fresh: Listing = {...structuredClone(m5[0]!), pageKey: 'synthetic-new', name: 'Synthetic unit', codes: ['ZZZQ-0001'], expectedModels: ['ZZZQ-0001'], url: 'https://shop.m5stack.com/products/synthetic-new'};
   const snapshot = (rows: Listing[]): SnapshotListings => ({ text: JSON.stringify(rows), observedAt: later, listings: rows.map(p => ({...structuredClone(p), observedAt: later})) });
   const renamed = m5.map(p => listingKey(p) === listingKey(target) ? {...p, name: `${p.name} (renamed)`} : p);
 
-  it('records the pinned sources, the 2026-10-03 and 2026-10-31 supplements and the two re-reviewed rows', () => {
+  it('records the pinned sources, each supplement and the individually re-reviewed rows', () => {
     expect(catalogStores(catalog)).toEqual(['akizuki', 'switch-science', 'm5stack', 'ksy', 'sengoku', 'pimoroni']);
     // KSY's 2026-10-31 list added nothing, so it has no supplement.
     expect(catalog.sources.filter(s => s.supplement).map(s => [s.storeId, s.observedAt.slice(0, 10), s.count, s.supplement!.snapshotCount]))
       .toEqual([['akizuki', '2026-10-03', 4130, 12800], ['switch-science', '2026-10-03', 101, 10442], ['m5stack', '2026-10-03', 9, 672],
-        ['akizuki', '2026-10-31', 25, 12815], ['switch-science', '2026-10-31', 60, 10502], ['m5stack', '2026-10-31', 10, 682], ['sengoku', '2026-10-31', 19, 19724]]);
+        ['akizuki', '2026-10-31', 25, 12815], ['switch-science', '2026-10-31', 60, 10502], ['m5stack', '2026-10-31', 10, 682], ['sengoku', '2026-10-31', 19, 19724],
+        ['akizuki', '2026-12-12', 56, 12857], ['switch-science', '2026-12-12', 74, 10576], ['m5stack', '2026-12-12', 12, 694],
+        ['sengoku', '2026-12-12', 180, 19794], ['pimoroni', '2026-12-12', 14, 2868]]);
     const retired = catalog.sources.flatMap(s => (s.retired ?? []).map(key => [s.storeId, s.observedAt.slice(0, 10), key]));
-    expect(retired).toEqual([['switch-science', '2026-08-02', 'switch-science/6785'], ['m5stack', '2026-09-12', 'm5stack/h-m5stickc-plus-esp32-pico-mini-iot-development-kit']]);
-    for (const [, , key] of retired) expect(catalog.listings.find(p => listingKey(p) === key)!.observedAt.slice(0, 10)).toBe('2026-10-03');
+    expect(retired).toEqual([['akizuki', '2026-09-06', 'akizuki/116939'], ['switch-science', '2026-08-02', 'switch-science/6785'],
+      ['m5stack', '2026-09-12', 'm5stack/h-m5stickc-plus-esp32-pico-mini-iot-development-kit'], ['sengoku', '2026-10-30', 'sengoku/5A8C-CJLH']]);
+    for (const [store, , key] of retired) {
+      const replacement = catalog.listings.find(p => listingKey(p) === key)!;
+      expect(replacement.observedAt.slice(0, 10)).toBe(store === 'akizuki' || store === 'sengoku' ? '2026-12-12' : '2026-10-03');
+    }
     // The projection collapses storefront whitespace, so a re-spaced title is not an identity change.
     for (const p of catalog.listings.filter(p => p.storeId === 'switch-science')) expect(p.name).not.toMatch(/\s{2,}/);
   });
@@ -542,11 +590,6 @@ describe('KSY source', () => {
     writeFileSync(file, gzipSync(JSON.stringify(raw)));
     return { file, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
   }
-  // The catalogue as it stood when KSY was appended, before the stores and supplements added after it.
-  const ksyAt = Date.parse(catalog.sources.find(s => s.storeId === 'ksy')!.observedAt);
-  const before = (storeId: string, observedAt: string): boolean => storeId !== 'sengoku' && Date.parse(observedAt) <= ksyAt;
-  const upToKsy: Catalog = { ...catalog, sources: catalog.sources.filter(s => before(s.storeId, s.observedAt)), listings: catalog.listings.filter(p => before(p.storeId, p.observedAt)) };
-  const withoutKsy: Catalog = { ...upToKsy, sources: upToKsy.sources.filter(s => s.storeId !== 'ksy'), listings: upToKsy.listings.filter(p => p.storeId !== 'ksy') };
 
   it('is the reproducible projection of the saved public list, appended as the store\'s first source', async () => {
     const { file, cleanup } = await ksySnapshotFile();
@@ -554,7 +597,7 @@ describe('KSY source', () => {
       const snapshot = await snapshotListings('ksy', file);
       expect(snapshot.listings).toHaveLength(776);
       expect(catalog.sources.find(s => s.storeId === 'ksy')).toEqual({ storeId: 'ksy', file: path.basename(file), sha256: hash(snapshot.text), observedAt: snapshot.observedAt, count: 776 });
-      expect(appendStore(withoutKsy, 'ksy', file, snapshot)).toEqual(upToKsy);
+      expectOriginalStore('ksy', file, snapshot);
       expect(() => appendStore(catalog, 'ksy', file, snapshot)).toThrow(/ksy source already exists/);
     } finally { cleanup(); }
   });
@@ -624,9 +667,9 @@ describe('せんごく source', () => {
 
   it('pins the 2026-10-30 snapshot of the 電子工作部品 listings as the store\'s first source', () => {
     expect(catalog.sources.filter(s => s.storeId === 'sengoku' && !s.supplement)).toEqual([{ storeId: 'sengoku', file: 'sengoku-2026-10-30T04-22-21-879Z.json.gz',
-      sha256: '850717e5c63f18e62c98b232a2ffc7fb17ad5815c3f8daa044c4cee3f722989a', observedAt: '2026-10-30T04:22:21.879Z', count: 19706 }]);
-    expect(sengoku.filter(p => p.observedAt === '2026-10-30T04:22:21.879Z')).toHaveLength(19706);
-    expect(sengoku).toHaveLength(19706 + 19);
+      sha256: '850717e5c63f18e62c98b232a2ffc7fb17ad5815c3f8daa044c4cee3f722989a', observedAt: '2026-10-30T04:22:21.879Z', count: 19706, retired: ['sengoku/5A8C-CJLH'] }]);
+    expect(sengoku.filter(p => p.observedAt === '2026-10-30T04:22:21.879Z')).toHaveLength(19706 - 1);
+    expect(sengoku).toHaveLength(19706 + 19 + 179);
     for (const p of sengoku) {
       expect(p.url).toBe(`https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=${p.pageKey}`);
       expect(p).toMatchObject({ manufacturer: '', expectedModels: [p.modelNumber] });
@@ -639,10 +682,10 @@ describe('せんごく source', () => {
     // Pimoroni comes after せんごく in the store order, so its pairs have せんごく on the left; they are checked after the loop (#94).
     const joined = result.relations.filter(r => r.products.some(p => p.storeId === 'sengoku') && !r.products.some(p => p.storeId === 'pimoroni'));
     // 3,506 before #94 plus the two M5StickC family pairs of EEHD-6YND (K016-P-SE) with the original M5StickC (m5stack h-stick-c, switch-science 6350), plus the six akizuki pairs the #113 aliases add.
-    expect(joined).toHaveLength(3514);
+    expect(joined).toHaveLength(3514 + 56);
     const withPimoroni = result.relations.filter(r => r.products.some(p => p.storeId === 'sengoku') && r.products.some(p => p.storeId === 'pimoroni'));
     // 325 reviewed pairs (327 candidates, the two name proposals of EEHD-566P rejected) and 9 family pairs with Pimoroni rows.
-    expect(withPimoroni).toHaveLength(334);
+    expect(withPimoroni).toHaveLength(334 + 1);
     for (const r of withPimoroni) { expect(r.products.map(p => p.storeId)).toEqual(['sengoku', 'pimoroni']); expect(r.pricePolicy).toBeNull(); }
     for (const r of joined) {
       expect(r.pricePolicy).toBeNull();
@@ -651,7 +694,7 @@ describe('せんごく source', () => {
       // Family relations state the feature values; reviews quote each store.
       for (const d of r.differences) expect(d).toMatch(r.similarity ? /^[^:]+: .+ ↔ .+$/ : /^[^:]+: .+ ↔ せんごく「.+」$/);
     }
-    expect(joined.filter(r => r.similarity)).toHaveLength(790); // 788 plus the two M5StickC pairs above
+    expect(joined.filter(r => r.similarity)).toHaveLength(790 + 11);
     const id = (...key: string[]): string => JSON.stringify(key);
     // The official page body names StampS3A (recorded by the SS 10300 review); the first review stopped at the title.
     const cardputer = byId.get(id('m5stack', 'h-m5stack-cardputer-with-m5stamps3-v1-1', 'sengoku', 'EEHD-6RTA'))!;
@@ -731,14 +774,14 @@ describe('similar-product leads (0.6.6)', () => {
     const id = (...key: string[]): string => JSON.stringify(key);
     expect(result.report.similarProposals).toEqual([]);
     // 0.6.6 and 0.6.7 together; the identity dismissals were settled by alias and review (#52 for 0.6.6, #53 for 0.6.7).
-    expect(result.report.dismissedLeads).toEqual({ different: 69, identity: 0 }); // 65 plus the four Pimoroni stems that are coincidences (ADA4075, ADA4084 twice, TP-01; #94)
+    expect(result.report.dismissedLeads).toEqual({ different: 71, identity: 0 }); // Includes the two C160 cable pairs (#158).
     const stemFamilies = families.filter(f => f.id.startsWith('stem-'));
-    expect(stemFamilies).toHaveLength(124); // plus stem-k059, stem-m031-c and stem-kitronik-5610 (#94)
+    expect(stemFamilies).toHaveLength(127);
     for (const f of stemFamilies) expect(result.report.familyCounts[f.id]).toBeGreaterThan(0);
-    expect(stemFamilies.reduce((n, f) => n + result.report.familyCounts[f.id]!, 0)).toBe(650); // 592 plus 58 pairs: the three new families, the 15 Pimoroni members joining existing families, and the two M5StickC members (#94)
+    expect(stemFamilies.reduce((n, f) => n + result.report.familyCounts[f.id]!, 0)).toBe(665);
     // Without the reviewed families and dismissals, the leads are open again.
-    expect(generate(catalog, legacy, reviews, families.filter(f => !f.id.startsWith('stem-')), aliases).report.similarProposals).toHaveLength(665); // 613 plus the 52 Pimoroni leads those families and the four dismissals settle (#94)
-    expect(generate(catalog, legacy, reviews, families, aliases).similarProposals).toHaveLength(69); // the 69 dismissed leads
+    expect(generate(catalog, legacy, reviews, families.filter(f => !f.id.startsWith('stem-')), aliases).report.similarProposals).toHaveLength(680);
+    expect(generate(catalog, legacy, reviews, families, aliases).similarProposals).toHaveLength(71);
     // Variants of one line become similar products and name the M5Stack offer.
     expect(byId.get(id('switch-science', '7536', 'm5stack', 'h-m5stack-unitv2-usb-version-without-camera'))).toMatchObject({
       kind: 'similar_product', reviewStatus: 'verified', similarity: { family: 'UnitV2 AIカメラ' },
@@ -782,11 +825,11 @@ describe('base-code leads and the settled identities (0.6.7)', () => {
       }
       return counts;
     };
-    expect(tally(dismissed.filter(p => p.tokens.length === 0))).toEqual({ different: 36 }); // 32 plus the four Pimoroni stem coincidences, which share no name word (#94)
+    expect(tally(dismissed.filter(p => p.tokens.length === 0))).toEqual({ different: 38 });
     expect(tally(dismissed.filter(p => p.tokens.length > 0))).toEqual({ different: 33 });
-    // Without the stem families, 425 base-code leads are open (391 plus the 34 Pimoroni ones, #94): names need not share a word.
+    // Base-code leads can lack shared words in names.
     const open = generate(catalog, legacy, reviews, families.filter(f => !f.id.startsWith('stem-')), aliases).similarProposals;
-    expect(open.filter(p => p.tokens.length === 0)).toHaveLength(425);
+    expect(open.filter(p => p.tokens.length === 0)).toHaveLength(438);
     // A004 and A004-V3 (v3.0) are SKUs the maker sells apart, so the first decision (identity) became a family.
     expect(byId.get(id('switch-science', '6612', 'm5stack', 'h-m5stack-faces-gamepad-panel-v3-0'))).toMatchObject({
       kind: 'similar_product', reviewStatus: 'verified', similarity: { family: 'M5Stack Faces用ゲームパッドパネル' }, differences: ['型番: A004 ↔ A004-V3'] });
@@ -839,7 +882,7 @@ describe('the settled 0.6.7 identities (0.6.8)', () => {
 
 describe('Pimoroni source', () => {
   const pimoroni = catalog.listings.filter(p => p.storeId === 'pimoroni');
-  const withoutPimoroni: Catalog = { ...catalog, sources: catalog.sources.filter(s => s.storeId !== 'pimoroni'), listings: catalog.listings.filter(p => p.storeId !== 'pimoroni') };
+  const initial = pimoroni.filter(p => p.observedAt === '2026-11-09T02:03:01.206Z');
   /** The repository's saved capture through the real collector, written as the complete snapshot file the importer reads. */
   async function pimoroniSnapshotFile(edit?: (raw: ShopifySnapshot) => void): Promise<{ file: string; raw: ShopifySnapshot; cleanup: () => void }> {
     const { raw } = await collectPimoroniFixture();
@@ -898,16 +941,18 @@ describe('Pimoroni source', () => {
     } finally { short.cleanup(); }
   });
 
-  it('pins the complete 2026-11-09 snapshot as the store\'s first source, appended after every other row', () => {
-    expect(catalog.sources.filter(s => s.storeId === 'pimoroni')).toEqual([{ storeId: 'pimoroni', file: 'pimoroni-2026-11-09T02-03-01-206Z.json.gz',
+  it('preserves the initial Pimoroni snapshot and appends only newly observed rows', () => {
+    expect(catalog.sources.filter(s => s.storeId === 'pimoroni' && !s.supplement)).toEqual([{ storeId: 'pimoroni', file: 'pimoroni-2026-11-09T02-03-01-206Z.json.gz',
       sha256: 'b1cab290e508b09da24e505e726860827ef35e35ce6649306664826dd5a9923d', observedAt: '2026-11-09T02:03:01.206Z', count: 2854 }]);
     expect(catalogStores(catalog).at(-1)).toBe('pimoroni');
-    expect(catalog.listings.slice(-pimoroni.length)).toEqual(pimoroni);
-    expect(pimoroni).toHaveLength(2854);
-    expect(pimoroni.reduce((n, p) => n + p.variants!.length, 0)).toBe(3789);
+    expect(initial).toHaveLength(2854);
+    expect(initial.reduce((n, p) => n + p.variants!.length, 0)).toBe(3789);
+    expect(pimoroni).toHaveLength(2854 + 14);
+    expect(pimoroni.reduce((n, p) => n + p.variants!.length, 0)).toBe(3811);
+    expect(pimoroni.slice(initial.length).every(p => p.observedAt === '2026-12-12T10:27:49.536Z')).toBe(true);
     for (const p of pimoroni) {
       expect(p.url).toBe(shopifyProductUrl(PIMORONI_STORE, shopifyHandleFromKey(PIMORONI_STORE, p.pageKey)!));
-      expect(p).toMatchObject({ manufacturer: '', observedAt: '2026-11-09T02:03:01.206Z', expectedModels: [p.modelNumber] });
+      expect(p).toMatchObject({ manufacturer: '', expectedModels: [p.modelNumber] });
       expect(p.vendor).toBeTruthy();
       expect(p.modelNumber).toBe(p.variants!.length === 1 ? p.variants![0]!.sku : '');
       expect(p.codes).toEqual(skuCodes(p.variants!));
@@ -919,9 +964,7 @@ describe('Pimoroni source', () => {
   // The snapshot is the 2026-11-09 daily run's artifact and is not in the repository. Set PIMORONI_SNAPSHOT to that file to prove the rows byte for byte.
   it.skipIf(!process.env['PIMORONI_SNAPSHOT'])('reproduces the catalogue\'s Pimoroni rows and source record from the saved snapshot file', async () => {
     const file = process.env['PIMORONI_SNAPSHOT']!;
-    const rebuilt = appendStore(withoutPimoroni, 'pimoroni', file, await snapshotListings('pimoroni', file));
-    expect(rebuilt).toEqual(catalog);
-    expect(serializeCatalog(rebuilt)).toBe(read('catalog.jsonl'));
+    expectOriginalStore('pimoroni', file, await snapshotListings('pimoroni', file));
   });
 });
 

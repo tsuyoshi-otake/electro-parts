@@ -7029,14 +7029,15 @@
     "id": "stem-k147",
     "label": "AtomS3R AI Chatbotキット",
     "purpose": "AtomS3Rを使って音声AIチャットボットを作るM5Stackのキット",
-    "reviewedAt": "2026-11-02",
+    "reviewedAt": "2026-12-12",
     "sources": [
       "https://www.switch-science.com/products/10487",
       "https://shop.m5stack.com/products/atoms3r-ai-chatbot-kit-8mb-psram",
       "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6UVD",
       "https://www.switch-science.com/products/10488",
       "https://shop.m5stack.com/products/atoms3r-cam-ai-chatbot-kit-8mb-psram",
-      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6UVE"
+      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6UVE",
+      "https://shop.m5stack.com/products/atoms3r-ai-chatbot-kit-8mb-psram-v1b"
     ],
     "members": [
       {
@@ -7100,6 +7101,17 @@
           "本体": "AtomS3R-CAM",
           "PSRAM": "8MB"
         }
+      },
+      {
+        "key": "m5stack/h-atoms3r-ai-chatbot-kit-8mb-psram-v1b",
+        "fingerprint": "7b1b98f65a3766004258b05197dee34397d967cc8ee6b81755261d1b26a1cd35",
+        "variant": "k147-v1b",
+        "features": {
+          "型番": "K147-V1B",
+          "本体": "AtomS3R",
+          "PSRAM": "8MB"
+        },
+        "offerId": "51604856209665"
       }
     ]
   },
@@ -7757,12 +7769,13 @@
     "id": "stem-a003",
     "label": "M5Stack Faces用キーボードパネル",
     "purpose": "M5Stack Facesに取り付けて文字を入力するキーボードパネル",
-    "reviewedAt": "2026-11-02",
+    "reviewedAt": "2026-12-12",
     "sources": [
       "https://shop.m5stack.com/products/m5-faces-qwerty-panel",
       "https://www.switch-science.com/products/6611",
       "https://www.switch-science.com/products/11414",
-      "https://shop.m5stack.com/products/m5stack-faces-keyboard-panel-v3-0"
+      "https://shop.m5stack.com/products/m5stack-faces-keyboard-panel-v3-0",
+      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6ZCC"
     ],
     "members": [
       {
@@ -7798,6 +7811,14 @@
         "features": {
           "型番": "A003-V3"
         }
+      },
+      {
+        "key": "sengoku/EEHD-6ZCC",
+        "fingerprint": "51b269aad7bfaa67dcc9b6ef20a4f018c128971aa37adb39a0357208e7b420b0",
+        "variant": "A003-V3",
+        "features": {
+          "型番": "A003-V3"
+        }
       }
     ]
   },
@@ -7805,12 +7826,13 @@
     "id": "stem-a004",
     "label": "M5Stack Faces用ゲームパッドパネル",
     "purpose": "M5Stack Facesに取り付けてゲーム操作に使うゲームパッドパネル",
-    "reviewedAt": "2026-11-02",
+    "reviewedAt": "2026-12-12",
     "sources": [
       "https://shop.m5stack.com/products/m5-faces-gamepad-panel",
       "https://www.switch-science.com/products/6612",
       "https://www.switch-science.com/products/11415",
-      "https://shop.m5stack.com/products/m5stack-faces-gamepad-panel-v3-0"
+      "https://shop.m5stack.com/products/m5stack-faces-gamepad-panel-v3-0",
+      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6ZCD"
     ],
     "members": [
       {
@@ -7846,6 +7868,14 @@
         "features": {
           "型番": "A004-V3"
         }
+      },
+      {
+        "key": "sengoku/EEHD-6ZCD",
+        "fingerprint": "0c317eff20c53af34c328c52a656ee1850c2d7168ae25569966569b347422144",
+        "variant": "A004-V3",
+        "features": {
+          "型番": "A004-V3"
+        }
       }
     ]
   },
@@ -7853,10 +7883,11 @@
     "id": "stem-a005",
     "label": "M5Stack Faces用電卓パネル",
     "purpose": "M5Stack Facesに取り付けて電卓入力に使う入力パネル。版により型番が分かれる",
-    "reviewedAt": "2026-11-02",
+    "reviewedAt": "2026-12-12",
     "sources": [
       "https://shop.m5stack.com/products/m5-faces-calculator-panel",
-      "https://www.switch-science.com/products/11416"
+      "https://www.switch-science.com/products/11416",
+      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6ZCE"
     ],
     "members": [
       {
@@ -7877,6 +7908,15 @@
           "型番": "A005-V3",
           "英語名": "M5STACK Faces Calculator Panel v3.0"
         }
+      },
+      {
+        "key": "sengoku/EEHD-6ZCE",
+        "fingerprint": "47156be35062ef8a0852a83bedd9fd01839f5346b33c67451afddd4a96269746",
+        "variant": "A005-V3",
+        "features": {
+          "型番": "A005-V3",
+          "英語名": "M5STACK Faces Calculator Panel v3.0"
+        }
       }
     ]
   },
@@ -7884,13 +7924,14 @@
     "id": "stem-k137",
     "label": "M5Atom Joystick（ジョイスティックコントローラー）",
     "purpose": "AtomS3系モジュールを搭載したジョイスティック入力のM5Stack製コントローラー",
-    "reviewedAt": "2026-11-02",
+    "reviewedAt": "2026-12-12",
     "sources": [
       "https://www.switch-science.com/products/9819",
       "https://shop.m5stack.com/products/atom-joystick-with-m5atoms3",
       "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6LFK",
       "https://www.switch-science.com/products/11479",
-      "https://shop.m5stack.com/products/m5atom-joystick-with-m5atoms3r-v1-1"
+      "https://shop.m5stack.com/products/m5atom-joystick-with-m5atoms3r-v1-1",
+      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6ZG5"
     ],
     "members": [
       {
@@ -7939,6 +7980,16 @@
         "fingerprint": "dec378b08e7ccf9fcc9ab2f1d25a540b9abd11e8fb8e96d8e29dc45ef2ba6e97",
         "variant": "k137v11",
         "offerId": "50379596726529",
+        "features": {
+          "型番": "K137-V11",
+          "モデル": "M5Atom Joystick v1.1",
+          "搭載モジュール": "M5AtomS3R"
+        }
+      },
+      {
+        "key": "sengoku/EEHD-6ZG5",
+        "fingerprint": "3f98b7d6b96e4cf0e776499a0df9aff3ed3e387d0872eef4bf0a9489e188a09f",
+        "variant": "k137v11",
         "features": {
           "型番": "K137-V11",
           "モデル": "M5Atom Joystick v1.1",
@@ -10759,6 +10810,124 @@
         "features": {
           "型番": "5610-V2",
           "製品名": "MI:電源ボード (V2)"
+        }
+      }
+    ]
+  },
+  {
+    "id": "stem-c153",
+    "label": "M5Stack PaperMono",
+    "purpose": "3.97インチの電子ペーパーを使った情報表示",
+    "reviewedAt": "2026-12-12",
+    "sources": [
+      "https://docs.m5stack.com/en/core/PaperMono-Lite",
+      "https://www.switch-science.com/products/11368",
+      "https://shop.m5stack.com/products/m5papermono-with-lora-nfc-800x480-3-97-eink-display",
+      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=EEHD-6ZRR",
+      "https://shop.m5stack.com/products/papermono-lite-dev-kit-800x480-3-97-e-ink-display"
+    ],
+    "members": [
+      {
+        "key": "switch-science/11368",
+        "fingerprint": "d005047fd887b1b9ce326cefe41db98ddb4116b1675a14b16f6074e9f2900a70",
+        "variant": "standard",
+        "features": {
+          "型番": "C153",
+          "製品版": "PaperMono",
+          "画面": "3.97インチ 800×480"
+        }
+      },
+      {
+        "key": "m5stack/h-m5papermono-with-lora-nfc-800x480-3-97-eink-display",
+        "fingerprint": "429018e744c059d2386c08bad95db1a5987c02f5bd7123e483dded57825b3f14",
+        "variant": "standard",
+        "features": {
+          "型番": "C153",
+          "製品版": "PaperMono",
+          "画面": "3.97インチ 800×480"
+        },
+        "offerId": "50199717249281"
+      },
+      {
+        "key": "sengoku/EEHD-6ZRR",
+        "fingerprint": "e2fb00a57028a5163eb0830fc5345bfe630ffe74247927e273b8e8a963fb74b6",
+        "variant": "standard",
+        "features": {
+          "型番": "C153",
+          "製品版": "PaperMono",
+          "画面": "3.97インチ 800×480"
+        }
+      },
+      {
+        "key": "m5stack/h-papermono-lite-dev-kit-800x480-3-97-e-ink-display",
+        "fingerprint": "2d309ffb6d5cb6cdd5ad7e1233605d39bb59bc06d44832f9edaea709dd5a8110",
+        "variant": "lite",
+        "features": {
+          "型番": "C153-LITE",
+          "製品版": "PaperMono Lite",
+          "画面": "3.97インチ 800×480"
+        },
+        "offerId": "50199714988289"
+      }
+    ]
+  },
+  {
+    "id": "stem-sen0638",
+    "label": "DFRobot HUSKYLENS 2",
+    "purpose": "画像認識を行うAIビジョンセンサー",
+    "reviewedAt": "2026-12-12",
+    "sources": [
+      "https://www.dfrobot.com/product-3078.html",
+      "https://akizukidenshi.com/catalog/g/g132270/",
+      "https://www.switch-science.com/products/10885"
+    ],
+    "members": [
+      {
+        "key": "akizuki/132270",
+        "fingerprint": "735ab4dc44a12f8e6186b54a975fab759776a89adad68984cf4994ab32c0c185",
+        "variant": "tf",
+        "features": {
+          "型番": "SEN0638-TF",
+          "システムストレージ": "microSD"
+        }
+      },
+      {
+        "key": "switch-science/10885",
+        "fingerprint": "6ab5cd9daafba494e0f78463a67ba19fe9b65d87168b85cbd12941cdc1138706",
+        "variant": "emmc",
+        "features": {
+          "型番": "SEN0638",
+          "システムストレージ": "eMMC"
+        }
+      }
+    ]
+  },
+  {
+    "id": "stem-tlp624",
+    "label": "東芝 TLP624シリーズ",
+    "purpose": "光絶縁して信号を伝えるフォトトランジスター出力フォトカプラー",
+    "reviewedAt": "2026-12-12",
+    "sources": [
+      "https://akizukidenshi.com/catalog/g/g107777/",
+      "https://www.sengoku.co.jp/mod/sgk_cart/detail.php?code=5A8C-CJLH"
+    ],
+    "members": [
+      {
+        "key": "akizuki/107777",
+        "fingerprint": "e90fd775806d9dc4590b1e9e08c9feac9461f22f4d03ebb3410696bf116bfeda",
+        "variant": "two",
+        "features": {
+          "型番": "TLP624-2(F)",
+          "回路数": "2回路"
+        }
+      },
+      {
+        "key": "sengoku/5A8C-CJLH",
+        "fingerprint": "f8e6431a991a71f451f828248616296e6908cfa6d575dc46f3060464a78d5862",
+        "variant": "one",
+        "features": {
+          "型番": "TLP624",
+          "回路数": "1回路"
         }
       }
     ]
