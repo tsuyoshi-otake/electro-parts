@@ -68,6 +68,47 @@ export async function renameRetryingLocks(from: string, to: string, deps: Partia
   }
 }
 
+const PRODUCT_IO_LIMIT = 4;
+
+/**
+ * Keep at most one batch of files in flight. Drain it before reporting an
+ * error (or letting the caller remove staging), in input order even when a
+ * later file fails first. A throw or break never starts the next batch.
+ */
+async function* productFiles<T, R>(items: readonly T[], perform: (item: T) => Promise<R>): AsyncGenerator<R> {
+  for (let i = 0; i < items.length; i += PRODUCT_IO_LIMIT) {
+    const batch = items.slice(i, i + PRODUCT_IO_LIMIT);
+    const results = await Promise.allSettled(batch.map(perform));
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+      yield result.value;
+    }
+  }
+}
+
+/** Keep the old complete tree until the new tree has taken its place.
+ * A failed rollback leaves the old copy at a named recovery path. */
+async function replaceStore(stagingDir: string, finalDir: string): Promise<void> {
+  const previous = `${stagingDir}.previous`;
+  try {
+    await renameRetryingLocks(finalDir, previous);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    return renameRetryingLocks(stagingDir, finalDir);
+  }
+  try {
+    await renameRetryingLocks(stagingDir, finalDir);
+  } catch (error) {
+    try {
+      await renameRetryingLocks(previous, finalDir);
+    } catch (restoreError) {
+      throw new AggregateError([error, restoreError], `restore failed, previous dataset preserved at ${previous}`, { cause: error });
+    }
+    throw error;
+  }
+  await rm(previous, { recursive: true, force: true });
+}
+
 /**
  * Writes one store's dataset under `siteRoot` (the directory later uploaded
  * to Pages). The store directory is built next to its final location and
@@ -77,13 +118,7 @@ export async function renameRetryingLocks(from: string, to: string, deps: Partia
 export async function writeStoreDataset(siteRoot: string, dataset: StoreDataset): Promise<WriteSummary> {
   const storeId = dataset.manifest.storeId;
   if (!isSafeKey(storeId)) throw new Error(`unsafe store id ${storeId}`);
-  const finalDir = resolveInside(siteRoot, storeDir(storeId));
-  const stagingDir = `${finalDir}.staging-${process.pid}`;
-  await rm(stagingDir, { recursive: true, force: true });
-  await mkdir(path.join(stagingDir, 'products'), { recursive: true });
-
-  let bytesTotal = 0;
-  let bytesMax = 0;
+  // Reject duplicate destinations before any concurrent write can begin.
   const seen = new Set<string>();
   for (const product of dataset.products) {
     if (product.storeId !== storeId) throw new Error(`product ${product.pageKey} belongs to store ${product.storeId}, not ${storeId}`);
@@ -91,22 +126,41 @@ export async function writeStoreDataset(siteRoot: string, dataset: StoreDataset)
     if (product.datasetVersion !== dataset.manifest.datasetVersion) throw new Error(`dataset version mismatch for ${product.pageKey}`);
     if (seen.has(product.pageKey)) throw new Error(`duplicate page key ${product.pageKey}`);
     seen.add(product.pageKey);
-    const file = resolveInside(stagingDir, `products/${product.pageKey}.json`);
-    const body = JSON.stringify(product);
-    const bytes = Buffer.byteLength(body);
-    bytesTotal += bytes;
-    if (bytes > bytesMax) bytesMax = bytes;
-    await writeFile(file, body, 'utf8');
   }
   if (dataset.manifest.productCount !== dataset.products.length) throw new Error('manifest productCount does not match products');
-  const manifestBody = JSON.stringify(dataset.manifest);
-  bytesTotal += Buffer.byteLength(manifestBody);
-  await writeFile(path.join(stagingDir, 'manifest.json'), manifestBody, 'utf8');
 
-  await mkdir(path.dirname(finalDir), { recursive: true });
-  await rm(finalDir, { recursive: true, force: true });
-  await renameRetryingLocks(stagingDir, finalDir);
-  return { storeDir: finalDir, productCount: dataset.products.length, bytesTotal, bytesMax };
+  const finalDir = resolveInside(siteRoot, storeDir(storeId));
+  const stagingDir = `${finalDir}.staging-${process.pid}`;
+  await rm(stagingDir, { recursive: true, force: true });
+  try {
+    await mkdir(path.join(stagingDir, 'products'), { recursive: true });
+    const writes = productFiles(dataset.products, async (product) => {
+      const file = resolveInside(stagingDir, `products/${product.pageKey}.json`);
+      const body = JSON.stringify(product);
+      // Different keys can still name the same file on a case-insensitive volume.
+      await writeFile(file, body, { encoding: 'utf8', flag: 'wx' });
+      return Buffer.byteLength(body);
+    });
+    let bytesTotal = 0;
+    let bytesMax = 0;
+    for await (const bytes of writes) {
+      bytesTotal += bytes;
+      bytesMax = Math.max(bytesMax, bytes);
+    }
+    const manifestBody = JSON.stringify(dataset.manifest);
+    bytesTotal += Buffer.byteLength(manifestBody);
+    await writeFile(path.join(stagingDir, 'manifest.json'), manifestBody, 'utf8');
+
+    await replaceStore(stagingDir, finalDir);
+    return { storeDir: finalDir, productCount: dataset.products.length, bytesTotal, bytesMax };
+  } catch (error) {
+    try {
+      await rm(stagingDir, { recursive: true, force: true });
+    } catch (cleanupError) {
+      throw new AggregateError([error, cleanupError], `failed to publish and clean up ${stagingDir}`, { cause: error });
+    }
+    throw error;
+  }
 }
 
 /**
@@ -129,10 +183,12 @@ export async function verifyStoreDataset(siteRoot: string, storeId: string): Pro
   let bytesMax = 0;
   const productsDir = path.join(dir, 'products');
   const names = (await readdir(productsDir)).filter((n) => n.endsWith('.json')).sort();
-  for (const name of names) {
+  const reads = productFiles(names, async (name) => {
     const pageKey = name.slice(0, -'.json'.length);
     const file = resolveInside(siteRoot, productPath(storeId, pageKey));
-    const raw = await readFile(file, 'utf8');
+    return { name, pageKey, raw: await readFile(file, 'utf8') };
+  });
+  for await (const { name, pageKey, raw } of reads) {
     const bytes = Buffer.byteLength(raw);
     bytesTotal += bytes;
     if (bytes > bytesMax) bytesMax = bytes;
