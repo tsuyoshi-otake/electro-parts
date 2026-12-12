@@ -1567,3 +1567,7 @@ Learning: check each listing claim against the rendering code, not against the p
 
 - Historical fixtures passed while both live comparisons expired. Rechecked the four listings, public offers, quantities and tax basis. Both directions pass on live data. Keep the newest observation at the 90-day boundary in tests and check the real ZIP on current observations.
 - A saved offer ID alone does not imply the same SKU. Four offers on two Pimoroni pages changed SKU. See docs/verification/2026-12-12-comparisons-0717.md for the six-store audit and its limits.
+
+## 2026-12-12 — Dashboard field labels (#156)
+
+- The uploaded 0.7.17 draft timed out on the description before any field changed. Each textarea referenced a caption repeated three times. Use the same strict visible-textarea locator for reading and writing, accepting only the single and tripled captions. Only the three differing fields were written. A new check read all four back correctly and blockers reported the submit button enabled. No review submission.
