@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PresencePointV1, PricePointV1 } from '../../src/publisher/contract.ts';
-import { buildInventoryChart, buildStepChart, pricedIntervals, type InventorySeries } from '../../userscript/ui/chart.ts';
-import { formatMoney, formatPercent, formatPriceValue, formatSignedMoney, formatStockCount } from '../../userscript/core/format.ts';
+import { buildComparisonChart, buildInventoryChart, buildStepChart, pricedIntervals, type InventorySeries } from '../../userscript/ui/chart.ts';
+import { formatDateTime, formatMoney, formatPercent, formatPriceValue, formatSignedMoney, formatStockCount } from '../../userscript/core/format.ts';
 
 const D = 86_400_000;
 const t = (day: number) => 1_800_000_000_000 + day * D;
@@ -64,11 +64,11 @@ describe('step chart intervals', () => {
       [...buildStepChart(document, [[start, 'exact', 100, 100]], [[start, 1]], { width: 640, height: 200, start, end, currency: 'JPY' })
         .querySelectorAll('text.eph-axis')]
         .map((n) => n.textContent)
-        .filter((v) => v !== null && /^\d{4}-/.test(v));
+        .filter((v) => v !== null && /^\d{2,4}-/.test(v));
     // A wide window has room for first / middle / last.
     expect(axis(t(0), t(90))).toHaveLength(3);
-    // Two days: the midpoint reads as the same date as the start, so it goes.
-    expect(axis(t(0), t(1))).toEqual(['2027-01-15', '2027-01-16']);
+    // Short windows carry the time on both charts.
+    expect(axis(t(0), t(1))).toEqual([formatDateTime(t(0)).slice(5), formatDateTime(t(1)).slice(5)]);
     // A single observation has one date to state, not three.
     expect(axis(t(0), t(0))).toEqual(['2027-01-15']);
   });
@@ -115,6 +115,11 @@ describe('stock count chart', () => {
     expect([...svg.querySelectorAll('text.eph-axis')].map((n) => n.textContent)).toContain('0');
   });
 
+  it('shows a single tick per unit when only one item remains', () => {
+    const svg = buildInventoryChart(document, [series([[t(0), 1]])], { width: 286, height: 110 });
+    expect([...svg.querySelectorAll('text.eph-axis')].map(n => n.textContent).filter(t => /^\d+$/.test(t!))).toEqual(['0', '1']);
+  });
+
   it('stops each series at its own last observation and keeps its color slot', () => {
     const svg = buildInventoryChart(document, [
       series([[t(0), 5]]),
@@ -156,8 +161,8 @@ describe('step chart over a window that starts after the first change', () => {
   it('draws the price in effect at the start from the start of the plot, and nothing left of it', () => {
     const svg = buildStepChart(document, points, presence, { width: 640, height: 200, start: t(6), end: t(10), currency: 'JPY' });
     const d = svg.querySelector('path.eph-line')!.getAttribute('d')!;
-    // PAD.left is 62: the first step begins exactly there, and no coordinate falls in the axis labels.
-    expect(d.startsWith('M62.0 ')).toBe(true);
+    // At 640 px the shared inset for the first marker is 2% of the 566 px plot.
+    expect(d.startsWith('M73.3 ')).toBe(true);
     expect(Math.min(...xs(d))).toBeGreaterThanOrEqual(62);
     // 120 from day 6 (the start) to day 9, then 140: two steps, so one vertical join.
     expect(d.match(/V/g)).toHaveLength(1);
@@ -177,6 +182,79 @@ describe('step chart over a window that starts after the first change', () => {
     const whole = buildStepChart(document, points, presence, { width: 640, height: 200, start: t(0), end: t(10), currency: 'JPY' });
     expect(whole.getAttribute('aria-label')).toContain('変更点 3 件');
     expect(whole.querySelectorAll('circle')).toHaveLength(3);
-    expect(whole.querySelector('path.eph-line')!.getAttribute('d')!.startsWith('M62.0 ')).toBe(true);
+    expect(whole.querySelector('path.eph-line')!.getAttribute('d')!.startsWith('M73.3 ')).toBe(true);
+  });
+});
+
+describe('common price and inventory timeline (#145)', () => {
+  const options = { width: 320, height: 200, currency: 'JPY', window: { start: t(0), end: t(365) } };
+  const at = (svg: SVGSVGElement, time: number) => {
+    const marker = svg.querySelector(`circle.eph-dot[data-observed-at="${time}"]`);
+    expect(marker).not.toBeNull();
+    return Number(marker!.getAttribute('cx'));
+  };
+  const labels = (svg: SVGSVGElement) => [...svg.querySelectorAll('text.eph-axis')]
+    .filter(n => n.textContent?.includes('-')).map(n => [n.getAttribute('x'), n.textContent]);
+
+  it('uses the same dates and coordinates when stock exists for only one of two stores', () => {
+    const a = {
+      id: 'a', label: 'A', start: t(15), end: t(310),
+      points: [[t(15), 'exact', 100, 100], [t(60), 'exact', 90, 90], [t(310), 'exact', 80, 80]] as PricePointV1[],
+      presence: [[t(15), 1]] as PresencePointV1[],
+    };
+    const step = buildStepChart(document, a.points, a.presence, { ...options, start: a.start, end: a.end });
+    const comparison = buildComparisonChart(document, [a, {
+      id: 'b', label: 'B', start: t(0), end: t(365), points: [[t(0), 'exact', 110, 110]], presence: [[t(0), 1]],
+    }], options);
+    const stock = buildInventoryChart(document, [{
+      id: 'a', label: 'A', index: 0, start: t(15), end: t(310), points: [[t(15), 5], [t(60), 3], [t(310), 0]],
+    }], { ...options, height: 110 });
+    for (const chart of [step, comparison, stock]) {
+      expect(labels(chart)).toEqual(labels(comparison));
+      for (const day of [15, 60, 310]) {
+        expect(at(chart, t(day))).toBeCloseTo(62 + 246 * (0.02 + 0.96 * day / 365), 6);
+      }
+    }
+    // Each line stops at day 310 even though its axis extends to day 365.
+    const x = at(step, t(310)).toFixed(1);
+    for (const chart of [step, comparison, stock]) {
+      const path = chart.querySelector('path.eph-line')!.getAttribute('d')!;
+      expect(path.split('H').at(-1)?.split('V')[0]).toBe(x);
+    }
+  });
+
+  it('clips the drawing and extrema to the selected period without using later observations', () => {
+    const points: PricePointV1[] = [[t(0), 'exact', 100, 100], [t(40), 'exact', 50, 50], [t(41), 'exact', 999, 999]];
+    const window = { start: t(10), end: t(40) };
+    const svg = buildStepChart(document, points, [[t(0), 1]], { ...options, window, start: t(0), end: t(41) });
+    expect(svg.getAttribute('aria-label')).toContain('最低 ￥50、最高 ￥100');
+    expect(svg.querySelectorAll('.eph-dot')).toHaveLength(1);
+    expect(at(svg, t(40))).toBeCloseTo(62 + 246 * 0.98, 5);
+    const path = svg.querySelector('path.eph-line')!.getAttribute('d')!;
+    expect(path).toMatch(/^M[\d.]+ [\d.]+H[\d.]+V[\d.]+$/);
+  });
+
+  it('shows a final relisting as an isolated dot on a single-store chart', () => {
+    const svg = buildStepChart(document, [[t(0), 'exact', 100, 100]], [[t(0), 1], [t(1), 0], [t(365), 1]],
+      { ...options, start: t(1), end: t(365) });
+    expect(svg.querySelector('path.eph-line')).toBeNull();
+    expect(svg.querySelectorAll('.eph-dot')).toHaveLength(1);
+    expect(at(svg, t(365))).toBeCloseTo(62 + 246 * 0.98, 5);
+    expect(svg.getAttribute('aria-label')).toContain('変更点 0 件');
+  });
+
+  it.each([0, 60_000])('keeps the same scale for a window of %i ms', (duration) => {
+    const start = t(0), end = start + duration;
+    const window = { start, end };
+    const step = buildStepChart(document, [[start, 'exact', 100, 100]], [[start, 1]], { ...options, ...window, window });
+    const stock = buildInventoryChart(document, [{
+      id: 'a', label: 'A', index: 0, ...window, points: [[start, 3]],
+    }], { ...options, height: 110, window });
+    for (const chart of [step, stock]) {
+      expect(at(chart, start)).toBeCloseTo(62 + 246 * (duration ? 0.02 : 0.5), 5);
+      expect(labels(chart)).toEqual(labels(step));
+      expect(labels(chart)).toHaveLength(duration ? 2 : 1);
+      if (!duration) expect(chart.querySelector('path')).toBeNull();
+    }
   });
 });

@@ -1,12 +1,8 @@
+import { formatDateTime } from '../core/format.ts';
+
 /**
- * Pointer readout shared by the SVG charts (#76). While the pointer is over
- * the plot it draws a vertical guide, a marker where each visible line is at
- * that time, and a label with the time and each line's value there.
- *
- * The chart that attaches it supplies its own scale and what each line's
- * value is; this module knows only the plot box, the pointer and the label
- * layout. The readout is rebuilt on every move and emptied on leave, so a
- * chart at rest carries no extra marks. Built with DOM APIs only.
+ * The pointer or keyboard selects one instant for all visible lines on both
+ * charts in a panel. Charts supply the scale and value at that instant.
  */
 
 export interface ReadoutValue {
@@ -21,8 +17,7 @@ export interface ReadoutLine {
   index: number;
   /** The line's group. A group hidden by the store switches is left out of the readout. */
   group?: SVGGElement;
-  /** `tolerance` is the time the pointer may be off a dot and still read that dot. */
-  valueAt(t: number, tolerance: number): ReadoutValue;
+  valueAt(t: number): ReadoutValue;
 }
 
 export interface ReadoutSpec {
@@ -51,8 +46,31 @@ const PAD_Y = 4;
 const SWATCH = 12;
 /** Space between the guide and the label. */
 const GAP = 10;
-/** How far, in viewBox units, the pointer may be off a dot and still read it. */
-const SNAP = 4;
+
+// Only currently mounted siblings participate. No listener on the page, and
+// replacing a chart on resize or period change drops its old readout.
+const readouts = new WeakMap<SVGSVGElement, (t: number | null) => void>();
+
+function updateBox(box: Element, t: number | null): void {
+  for (const peer of box.querySelectorAll<SVGSVGElement>('svg')) {
+    if (peer.closest('.chart-box') === box) readouts.get(peer)?.(t);
+  }
+}
+
+/** A legend change can hide a line while a touch readout is still pinned. */
+export function clearReadouts(box: Element): void {
+  updateBox(box, null);
+}
+
+function plottedDots(svg: SVGSVGElement) {
+  return [...svg.querySelectorAll<SVGCircleElement>('.eph-dot[data-observed-at]')].map(dot => ({
+    t: Number(dot.getAttribute('data-observed-at')),
+    x: Number(dot.getAttribute('cx')),
+    y: Number(dot.getAttribute('cy')),
+    radius: Number(dot.getAttribute('r')),
+    group: dot.closest<SVGGElement>('g[data-series]'),
+  })).sort((a, b) => a.t - b.t);
+}
 
 export function attachReadout(doc: Document, svg: SVGSVGElement, spec: ReadoutSpec): void {
   const layer = el(doc, 'g', { class: 'eph-readout', 'aria-hidden': 'true', 'pointer-events': 'none' });
@@ -61,28 +79,96 @@ export function attachReadout(doc: Document, svg: SVGSVGElement, spec: ReadoutSp
     fill: 'transparent', 'pointer-events': 'all', 'aria-hidden': 'true',
   });
   svg.append(layer, hit);
+  const dots = plottedDots(svg);
+  const title = `${svg.getAttribute('aria-label') ?? ''} 左右の矢印キーで観測点を移動できます。`;
+  svg.setAttribute('tabindex', '0');
+  svg.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight Home End Escape');
+  svg.setAttribute('aria-label', title);
+  let current: number | null = null;
+  const draw = (t: number | null) => {
+    layer.replaceChildren();
+    current = t;
+    const description = t !== null && t >= spec.start && t <= spec.end ? render(doc, layer, spec, t) : '';
+    svg.setAttribute('aria-label', description ? `${title} ${description}` : title);
+  };
+  readouts.set(svg, draw);
+  const select = (t: number | null) => {
+    const box = svg.closest('.chart-box');
+    if (box) updateBox(box, t);
+    else draw(t);
+  };
   const show = (event: MouseEvent) => {
     const box = svg.getBoundingClientRect();
     if (!(box.width > 0)) return;
-    render(doc, layer, spec, (event.clientX - box.left) * spec.width / box.width);
+    const px = (event.clientX - box.left) * spec.width / box.width;
+    const py = (event.clientY - box.top) * spec.height / box.height;
+    // Pixel rounding can miss an isolated observation. Only a direct hit on
+    // its marker can move the guide; never substitute nearby values per line.
+    let t = Math.min(spec.end, Math.max(spec.start, spec.time(px)));
+    let nearest = Infinity;
+    const tolerance = spec.width / box.width;
+    let lo = 0;
+    let hi = dots.length;
+    while (lo < hi) {
+      const middle = (lo + hi) >>> 1;
+      if (dots[middle]!.x < px - tolerance) lo = middle + 1;
+      else hi = middle;
+    }
+    for (let i = lo; i < dots.length; i++) {
+      const dot = dots[i]!;
+      const dx = px - dot.x;
+      if (dx < -tolerance) break;
+      if (dot.group?.style.display === 'none') continue;
+      const distance = dx * dx + (py - dot.y) ** 2;
+      if (distance <= dot.radius ** 2 && distance < nearest) {
+        nearest = distance;
+        t = dot.t;
+      }
+    }
+    select(t);
   };
   hit.addEventListener('pointermove', show);
   // A tap shows the readout too. Touch pointers leave on lift, so a tapped
   // readout stays until the next tap instead of vanishing at once.
   hit.addEventListener('pointerdown', show);
   hit.addEventListener('pointerleave', (event) => {
-    if ((event as PointerEvent).pointerType !== 'touch') layer.replaceChildren();
+    if ((event as PointerEvent).pointerType !== 'touch') select(null);
+  });
+  hit.addEventListener('pointercancel', () => select(null));
+
+  // A window can be entirely inside a single step, without a dot of its own.
+  const stops = () => {
+    const times = new Set<number>();
+    for (const dot of dots) if (dot.group?.style.display !== 'none') times.add(dot.t);
+    if (!times.size) { times.add(spec.start); times.add(spec.end); }
+    return [...times];
+  };
+  svg.addEventListener('focus', () => select(current ?? stops()[0]!));
+  svg.addEventListener('blur', () => select(null));
+  svg.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const times = stops();
+    const first = times[0]!;
+    const last = times[times.length - 1]!;
+    const at = current;
+    switch (event.key) {
+      case 'ArrowRight': select(at === null ? first : times.find(t => t > at) ?? last); break;
+      case 'ArrowLeft': select(at === null ? last : times.reverse().find(t => t < at) ?? first); break;
+      case 'Home': select(first); break;
+      case 'End': select(last); break;
+      case 'Escape': select(null); break;
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
   });
 }
 
-function render(doc: Document, layer: SVGGElement, spec: ReadoutSpec, px: number): void {
-  layer.replaceChildren();
+function render(doc: Document, layer: SVGGElement, spec: ReadoutSpec, t: number): string {
   const visible = spec.lines.filter((line) => line.group?.style.display !== 'none');
-  if (visible.length === 0) return;
-  const t = Math.min(spec.end, Math.max(spec.start, spec.time(px)));
+  if (visible.length === 0) return '';
   const gx = spec.x(t);
-  const tolerance = Math.abs(spec.time(px + SNAP) - spec.time(px));
-  const rows = visible.map((line) => ({ line, value: line.valueAt(t, tolerance) }));
+  const rows = visible.map((line) => ({ line, value: line.valueAt(t) }));
   layer.appendChild(el(doc, 'line', { class: 'eph-readout-guide', x1: gx, x2: gx, y1: spec.top, y2: spec.bottom }));
   for (const { line, value } of rows) {
     if (value.y === undefined) continue;
@@ -123,6 +209,7 @@ function render(doc: Document, layer: SVGGElement, spec: ReadoutSpec, px: number
   lx = Math.max(2, lx);
   const ly = Math.max(2, Math.min(spec.top, spec.height - h - 2));
   label.setAttribute('transform', `translate(${lx.toFixed(1)} ${ly.toFixed(1)})`);
+  return [formatDateTime(t), ...texts.slice(1).map(node => node.textContent)].join('、');
 }
 
 /** The laid-out width, or an estimate at the 12px label font where nothing is laid out. */
