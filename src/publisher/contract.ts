@@ -185,6 +185,9 @@ export interface ProductFileV1 {
 // ---------------------------------------------------------------------------
 
 const PRICE_STATES = new Set<string>(['exact', 'range', 'unavailable']);
+const DIRECTIONS = new Set(['up', 'down', 'flat', 'unknown']);
+const QUOTE_KINDS = new Set(['selling', 'compare_at']);
+const TAX_TREATMENTS = new Set(['tax_included', 'tax_excluded', 'unknown']);
 const AVAILABILITY = new Set<string>([
   'in_stock',
   'low_stock',
@@ -201,105 +204,99 @@ const CAVEATS = new Set<string>(CAVEAT_KEYS);
 
 type Rec = Record<string, unknown>;
 
+function checkFields(v: Rec, path: string, check: (value: unknown, at: string) => void, ...keys: string[]): void {
+  for (const key of keys) check(v[key], `${path}.${key}`);
+}
+
 class Checker {
   readonly issues: string[] = [];
-  private readonly limit = 50;
 
   fail(path: string, message: string): false {
-    if (this.issues.length < this.limit) this.issues.push(`${path}: ${message}`);
+    if (this.issues.length < 50) this.issues.push(`${path}: ${message}`);
     return false;
   }
 
-  obj(v: unknown, path: string): v is Rec {
-    return (typeof v === 'object' && v !== null && !Array.isArray(v)) || this.fail(path, 'expected object');
+  private expect<T>(type: string, valid: (v: unknown) => boolean) {
+    return (v: unknown, path: string): v is T => valid(v) || this.fail(path, `expected ${type}`);
   }
 
-  arr(v: unknown, path: string): v is unknown[] {
-    return Array.isArray(v) || this.fail(path, 'expected array');
-  }
-
-  str(v: unknown, path: string): v is string {
-    return typeof v === 'string' || this.fail(path, 'expected string');
-  }
-
-  strOrNull(v: unknown, path: string): v is string | null {
-    return v === null || typeof v === 'string' || this.fail(path, 'expected string or null');
-  }
-
-  bool(v: unknown, path: string): v is boolean {
-    return typeof v === 'boolean' || this.fail(path, 'expected boolean');
-  }
-
-  boolOrNull(v: unknown, path: string): v is boolean | null {
-    return v === null || typeof v === 'boolean' || this.fail(path, 'expected boolean or null');
-  }
-
-  int(v: unknown, path: string): v is number {
-    return Number.isSafeInteger(v) || this.fail(path, 'expected integer');
-  }
-
-  intOrNull(v: unknown, path: string): v is number | null {
-    return v === null || Number.isSafeInteger(v) || this.fail(path, 'expected integer or null');
-  }
-
-  time(v: unknown, path: string): v is number {
-    return (Number.isSafeInteger(v) && (v as number) > 0) || this.fail(path, 'expected epoch ms');
-  }
+  readonly obj = this.expect<Rec>('object', (v) => typeof v === 'object' && v !== null && !Array.isArray(v));
+  readonly arr = this.expect<unknown[]>('array', Array.isArray);
+  readonly str = this.expect<string>('string', (v) => typeof v === 'string');
+  readonly strOrNull = this.expect<string | null>('string or null', (v) => v === null || typeof v === 'string');
+  readonly bool = this.expect<boolean>('boolean', (v) => typeof v === 'boolean');
+  readonly boolOrNull = this.expect<boolean | null>('boolean or null', (v) => v === null || typeof v === 'boolean');
+  readonly int = this.expect<number>('integer', Number.isSafeInteger);
+  readonly intOrNull = this.expect<number | null>('integer or null', (v) => v === null || Number.isSafeInteger(v));
+  readonly time = this.expect<number>('epoch ms', (v) => Number.isSafeInteger(v) && (v as number) > 0);
 
   oneOf(v: unknown, set: Set<string>, path: string): v is string {
     return (typeof v === 'string' && set.has(v)) || this.fail(path, `unexpected value ${JSON.stringify(v)}`);
   }
-}
 
-function sameMajor(version: unknown): boolean {
-  return typeof version === 'string' && version.startsWith(`${CONTRACT_MAJOR}.`);
+  header(v: unknown, ...fields: string[]): v is Rec {
+    if (!this.obj(v, '$')) return false;
+    const version = v['contractVersion'];
+    if (typeof version !== 'string' || !version.startsWith(`${CONTRACT_MAJOR}.`)) {
+      this.fail('$.contractVersion', `expected major ${CONTRACT_MAJOR}`);
+    }
+    checkFields(v, '$', this.str, ...fields);
+    return true;
+  }
+
+  finish(v: unknown): string[] {
+    if (this.arr(v, '$.caveats')) {
+      v.forEach((key, i) => this.oneOf(key, CAVEATS, `$.caveats[${i}]`));
+    }
+    return this.issues;
+  }
+
+  point(path: string, size: number, shape: string, check: (p: unknown[], at: string, validTime: boolean) => void) {
+    return (p: unknown, i: number): void => {
+      const at = `${path}[${i}]`;
+      if (!this.arr(p, at) || p.length !== size) {
+        this.fail(at, `expected ${shape}`);
+        return;
+      }
+      const validTime = this.time(p[0], `${at}[0]`);
+      check(p, at, validTime);
+    };
+  }
+
+  ascending(v: unknown[], path: string): void {
+    // Report ordering after all point errors, including times from malformed tuples.
+    let last = -1;
+    v.forEach((p, i) => {
+      if (Array.isArray(p) && Number.isSafeInteger(p[0])) {
+        if ((p[0] as number) <= last) this.fail(`${path}[${i}]`, 'times must be strictly ascending');
+        last = p[0] as number;
+      }
+    });
+  }
 }
 
 function checkPresence(c: Checker, v: unknown, path: string): void {
   if (!c.arr(v, path)) return;
   let last = -1;
-  v.forEach((p, i) => {
-    const at = `${path}[${i}]`;
-    if (!c.arr(p, at) || p.length !== 2) {
-      c.fail(at, 'expected [t, 0|1]');
-      return;
-    }
-    if (c.time(p[0], `${at}[0]`)) {
+  v.forEach(c.point(path, 2, '[t, 0|1]', (p, at, validTime) => {
+    if (validTime) {
       if ((p[0] as number) <= last) c.fail(at, 'times must be strictly ascending');
       last = p[0] as number;
     }
     if (p[1] !== 0 && p[1] !== 1) c.fail(`${at}[1]`, 'expected 0 or 1');
-  });
-}
-
-function checkAscending(c: Checker, v: unknown[], path: string): void {
-  let last = -1;
-  v.forEach((p, i) => {
-    if (Array.isArray(p) && Number.isSafeInteger(p[0])) {
-      if ((p[0] as number) <= last) c.fail(`${path}[${i}]`, 'times must be strictly ascending');
-      last = p[0] as number;
-    }
-  });
+  }));
 }
 
 function checkPriceValue(c: Checker, v: unknown, path: string): void {
   if (!c.obj(v, path)) return;
   c.oneOf(v['state'], PRICE_STATES, `${path}.state`);
-  c.intOrNull(v['minAmountMinor'], `${path}.minAmountMinor`);
-  c.intOrNull(v['maxAmountMinor'], `${path}.maxAmountMinor`);
+  checkFields(v, path, c.intOrNull, 'minAmountMinor', 'maxAmountMinor');
   if (v['state'] === 'unavailable' && (v['minAmountMinor'] !== null || v['maxAmountMinor'] !== null)) {
     c.fail(path, 'unavailable price must have null amounts');
   }
   if (v['state'] !== 'unavailable' && (v['minAmountMinor'] === null || v['maxAmountMinor'] === null)) {
     c.fail(path, 'priced state needs amounts');
   }
-}
-
-function checkWindow(c: Checker, v: unknown, path: string): void {
-  if (v === null) return;
-  if (!c.obj(v, path)) return;
-  c.int(v['minMinor'], `${path}.minMinor`);
-  c.int(v['maxMinor'], `${path}.maxMinor`);
 }
 
 function checkStats(c: Checker, v: unknown, path: string): void {
@@ -311,73 +308,63 @@ function checkStats(c: Checker, v: unknown, path: string): void {
     c.intOrNull(v['change']['differenceMinor'], `${path}.change.differenceMinor`);
     const pct = v['change']['percent'];
     if (pct !== null && typeof pct !== 'number') c.fail(`${path}.change.percent`, 'expected number or null');
-    c.oneOf(v['change']['direction'], new Set(['up', 'down', 'flat', 'unknown']), `${path}.change.direction`);
+    c.oneOf(v['change']['direction'], DIRECTIONS, `${path}.change.direction`);
   }
-  c.intOrNull(v['observedMinMinor'], `${path}.observedMinMinor`);
-  c.intOrNull(v['observedMaxMinor'], `${path}.observedMaxMinor`);
+  checkFields(v, path, c.intOrNull, 'observedMinMinor', 'observedMaxMinor');
   c.time(v['segmentStartAt'], `${path}.segmentStartAt`);
   c.int(v['changePointCount'], `${path}.changePointCount`);
   if (c.obj(v['windows'], `${path}.windows`)) {
-    for (const w of ['d30', 'd90', 'd365']) checkWindow(c, v['windows'][w], `${path}.windows.${w}`);
+    for (const key of ['d30', 'd90', 'd365']) {
+      const window = v['windows'][key];
+      const at = `${path}.windows.${key}`;
+      if (window === null || !c.obj(window, at)) continue;
+      checkFields(window, at, c.int, 'minMinor', 'maxMinor');
+    }
   }
-}
-
-function checkBasis(c: Checker, v: unknown, path: string): void {
-  if (!c.obj(v, path)) return;
-  c.oneOf(v['quoteKind'], new Set(['selling', 'compare_at']), `${path}.quoteKind`);
-  c.oneOf(v['taxTreatment'], new Set(['tax_included', 'tax_excluded', 'unknown']), `${path}.taxTreatment`);
-  c.str(v['currency'], `${path}.currency`);
-  c.strOrNull(v['unitLabel'], `${path}.unitLabel`);
 }
 
 function checkSegment(c: Checker, v: unknown, path: string): void {
   if (!c.obj(v, path)) return;
-  checkBasis(c, v['basis'], `${path}.basis`);
+  const basis = v['basis'];
+  if (c.obj(basis, `${path}.basis`)) {
+    c.oneOf(basis['quoteKind'], QUOTE_KINDS, `${path}.basis.quoteKind`);
+    c.oneOf(basis['taxTreatment'], TAX_TREATMENTS, `${path}.basis.taxTreatment`);
+    c.str(basis['currency'], `${path}.basis.currency`);
+    c.strOrNull(basis['unitLabel'], `${path}.basis.unitLabel`);
+  }
   c.bool(v['primary'], `${path}.primary`);
   checkPresence(c, v['presence'], `${path}.presence`);
-  if (c.arr(v['points'], `${path}.points`)) {
-    if (v['points'].length === 0) c.fail(`${path}.points`, 'a segment has at least one point');
-    v['points'].forEach((p, i) => {
-      const at = `${path}.points[${i}]`;
-      if (!c.arr(p, at) || p.length !== 4) {
-        c.fail(at, 'expected [t, state, min, max]');
-        return;
-      }
-      c.time(p[0], `${at}[0]`);
+  const pointsPath = `${path}.points`;
+  if (c.arr(v['points'], pointsPath)) {
+    if (v['points'].length === 0) c.fail(pointsPath, 'a segment has at least one point');
+    v['points'].forEach(c.point(pointsPath, 4, '[t, state, min, max]', (p, at) => {
       c.oneOf(p[1], PRICE_STATES, `${at}[1]`);
       c.intOrNull(p[2], `${at}[2]`);
       c.intOrNull(p[3], `${at}[3]`);
-    });
-    checkAscending(c, v['points'], `${path}.points`);
+    }));
+    c.ascending(v['points'], pointsPath);
   }
   checkStats(c, v['stats'], `${path}.stats`);
 }
 
 function checkOffer(c: Checker, v: unknown, path: string): void {
   if (!c.obj(v, path)) return;
-  c.str(v['externalOfferId'], `${path}.externalOfferId`);
-  c.str(v['offerKind'], `${path}.offerKind`);
-  c.strOrNull(v['sku'], `${path}.sku`);
-  c.strOrNull(v['variantName'], `${path}.variantName`);
+  checkFields(v, path, c.str, 'externalOfferId', 'offerKind');
+  checkFields(v, path, c.strOrNull, 'sku', 'variantName');
   checkPresence(c, v['presence'], `${path}.presence`);
   if (c.arr(v['segments'], `${path}.segments`)) {
     v['segments'].forEach((s, i) => checkSegment(c, s, `${path}.segments[${i}]`));
     if (v['segments'].filter((s) => (s as Rec)['primary'] === true).length > 1) c.fail(`${path}.segments`, 'more than one primary segment');
   }
-  if (c.arr(v['availability'], `${path}.availability`)) {
-    v['availability'].forEach((p, i) => {
-      const at = `${path}.availability[${i}]`;
-      if (!c.arr(p, at) || p.length !== 5) {
-        c.fail(at, 'expected [t, state, purchasable, semantics, rawStatus]');
-        return;
-      }
-      c.time(p[0], `${at}[0]`);
+  const availabilityPath = `${path}.availability`;
+  if (c.arr(v['availability'], availabilityPath)) {
+    v['availability'].forEach(c.point(availabilityPath, 5, '[t, state, purchasable, semantics, rawStatus]', (p, at) => {
       c.oneOf(p[1], AVAILABILITY, `${at}[1]`);
       c.boolOrNull(p[2], `${at}[2]`);
       c.oneOf(p[3], SEMANTICS, `${at}[3]`);
       c.strOrNull(p[4], `${at}[4]`);
-    });
-    checkAscending(c, v['availability'], `${path}.availability`);
+    }));
+    c.ascending(v['availability'], availabilityPath);
   }
   if (c.obj(v['inventory'], `${path}.inventory`)) {
     const inv = v['inventory'];
@@ -387,36 +374,37 @@ function checkOffer(c: Checker, v: unknown, path: string): void {
     if (inv['cappedAt'] !== undefined && (!Number.isSafeInteger(inv['cappedAt']) || (inv['cappedAt'] as number) <= 0)) {
       c.fail(`${path}.inventory.cappedAt`, 'expected a positive integer');
     }
-    if (c.arr(inv['points'], `${path}.inventory.points`)) {
-      inv['points'].forEach((p, i) => {
-        const at = `${path}.inventory.points[${i}]`;
-        if (!c.arr(p, at) || p.length !== 2) {
-          c.fail(at, 'expected [t, quantity]');
-          return;
-        }
-        c.time(p[0], `${at}[0]`);
+    const pointsPath = `${path}.inventory.points`;
+    if (c.arr(inv['points'], pointsPath)) {
+      inv['points'].forEach(c.point(pointsPath, 2, '[t, quantity]', (p, at) => {
         c.intOrNull(p[1], `${at}[1]`);
-      });
-      checkAscending(c, inv['points'], `${path}.inventory.points`);
+      }));
+      c.ascending(inv['points'], pointsPath);
     }
   }
 }
 
-function checkObservation(c: Checker, v: unknown, path: string): void {
-  if (!c.obj(v, path)) return;
-  c.int(v['runCount'], `${path}.runCount`);
-  if (v['firstObservedAt'] !== null) c.time(v['firstObservedAt'], `${path}.firstObservedAt`);
-  if (v['latestObservedAt'] !== null) c.time(v['latestObservedAt'], `${path}.latestObservedAt`);
+function checkObservation(c: Checker, v: unknown): void {
+  if (!c.obj(v, '$.observation')) return;
+  c.int(v['runCount'], '$.observation.runCount');
+  for (const key of ['firstObservedAt', 'latestObservedAt']) {
+    if (v[key] !== null) c.time(v[key], `$.observation.${key}`);
+  }
 }
 
-function checkCaveats(c: Checker, v: unknown, path: string): void {
-  if (!c.arr(v, path)) return;
-  v.forEach((k, i) => c.oneOf(k, CAVEATS, `${path}[${i}]`));
+function checkMetadata(c: Checker, path: string, read: (key: string) => unknown): void {
+  c.str(read('name'), `${path}.name`);
+  c.strOrNull(read('modelNumber'), `${path}.modelNumber`);
+  c.strOrNull(read('category'), `${path}.category`);
+  c.str(read('canonicalUrl'), `${path}.canonicalUrl`);
 }
 
 function checkCapabilities(c: Checker, v: unknown, path: string): void {
   if (!c.obj(v, path)) return;
-  for (const k of [
+  checkFields(
+    v,
+    path,
+    c.bool,
     'supportsExactPrice',
     'supportsPriceRange',
     'supportsVariants',
@@ -425,26 +413,20 @@ function checkCapabilities(c: Checker, v: unknown, path: string): void {
     'supportsTaxExcluded',
     'supportsAvailability',
     'supportsInventoryQuantity',
-  ]) {
-    c.bool(v[k], `${path}.${k}`);
-  }
+  );
   c.oneOf(v['inventoryQuantitySemantics'], SEMANTICS, `${path}.inventoryQuantitySemantics`);
   if (c.obj(v['primaryQuote'], `${path}.primaryQuote`)) {
-    c.oneOf(v['primaryQuote']['quoteKind'], new Set(['selling', 'compare_at']), `${path}.primaryQuote.quoteKind`);
-    c.oneOf(v['primaryQuote']['taxTreatment'], new Set(['tax_included', 'tax_excluded', 'unknown']), `${path}.primaryQuote.taxTreatment`);
+    c.oneOf(v['primaryQuote']['quoteKind'], QUOTE_KINDS, `${path}.primaryQuote.quoteKind`);
+    c.oneOf(v['primaryQuote']['taxTreatment'], TAX_TREATMENTS, `${path}.primaryQuote.taxTreatment`);
   }
 }
 
 /** Returns a list of problems; empty means `value` is a `ManifestV1` of this contract major. */
 export function validateManifestV1(value: unknown): string[] {
   const c = new Checker();
-  if (!c.obj(value, '$')) return c.issues;
-  if (!sameMajor(value['contractVersion'])) c.fail('$.contractVersion', `expected major ${CONTRACT_MAJOR}`);
-  c.str(value['storeId'], '$.storeId');
-  c.str(value['datasetVersion'], '$.datasetVersion');
-  c.str(value['generatedAt'], '$.generatedAt');
+  if (!c.header(value, 'storeId', 'datasetVersion', 'generatedAt')) return c.issues;
   checkCapabilities(c, value['capabilities'], '$.capabilities');
-  checkObservation(c, value['observation'], '$.observation');
+  checkObservation(c, value['observation']);
   if (c.obj(value['observation'], '$.observation')) c.strOrNull(value['observation']['latestCoverageId'], '$.observation.latestCoverageId');
   if (c.obj(value['observation'], '$.observation') && value['observation']['samplingIntervalDays'] !== undefined) {
     const days = value['observation']['samplingIntervalDays'];
@@ -457,32 +439,22 @@ export function validateManifestV1(value: unknown): string[] {
     c.int(value['versions']['sqliteSchema'], '$.versions.sqliteSchema');
     c.strOrNull(value['versions']['sourceSchema'], '$.versions.sourceSchema');
   }
-  checkCaveats(c, value['caveats'], '$.caveats');
-  return c.issues;
+  return c.finish(value['caveats']);
 }
 
 /** Returns a list of problems; empty means `value` is a `ProductFileV1` of this contract major. */
 export function validateProductFileV1(value: unknown): string[] {
   const c = new Checker();
-  if (!c.obj(value, '$')) return c.issues;
-  if (!sameMajor(value['contractVersion'])) c.fail('$.contractVersion', `expected major ${CONTRACT_MAJOR}`);
-  c.str(value['datasetVersion'], '$.datasetVersion');
-  c.str(value['storeId'], '$.storeId');
-  c.str(value['pageKey'], '$.pageKey');
-  c.str(value['externalProductId'], '$.externalProductId');
-  c.str(value['generatedAt'], '$.generatedAt');
-  checkObservation(c, value['observation'], '$.observation');
+  if (!c.header(value, 'datasetVersion', 'storeId', 'pageKey', 'externalProductId', 'generatedAt')) return c.issues;
+  checkObservation(c, value['observation']);
   if (c.obj(value['product'], '$.product')) {
     const p = value['product'];
-    c.time(p['firstSeenAt'], '$.product.firstSeenAt');
-    c.time(p['lastSeenAt'], '$.product.lastSeenAt');
+    checkFields(p, '$.product', c.time, 'firstSeenAt', 'lastSeenAt');
     c.bool(p['listed'], '$.product.listed');
     if (c.arr(p['aliases'], '$.product.aliases')) {
       p['aliases'].forEach((a, i) => {
-        if (c.obj(a, `$.product.aliases[${i}]`)) {
-          c.str(a['kind'], `$.product.aliases[${i}].kind`);
-          c.str(a['value'], `$.product.aliases[${i}].value`);
-        }
+        const at = `$.product.aliases[${i}]`;
+        if (c.obj(a, at)) checkFields(a, at, c.str, 'kind', 'value');
       });
     }
     checkPresence(c, p['presence'], '$.product.presence');
@@ -492,26 +464,19 @@ export function validateProductFileV1(value: unknown): string[] {
         const at = `$.product.metadata[${i}]`;
         if (!c.obj(m, at)) return;
         c.time(m['t'], `${at}.t`);
-        c.str(m['name'], `${at}.name`);
-        c.strOrNull(m['modelNumber'], `${at}.modelNumber`);
-        c.strOrNull(m['category'], `${at}.category`);
-        c.str(m['canonicalUrl'], `${at}.canonicalUrl`);
+        checkMetadata(c, at, (key) => m[key]);
         c.bool(m['suspicious'], `${at}.suspicious`);
       });
     }
     if (c.obj(p['current'], '$.product.current')) {
-      c.str(p['current']['name'], '$.product.current.name');
-      c.strOrNull(p['current']['modelNumber'], '$.product.current.modelNumber');
-      c.strOrNull(p['current']['category'], '$.product.current.category');
-      c.str(p['current']['canonicalUrl'], '$.product.current.canonicalUrl');
+      checkMetadata(c, '$.product.current', (key) => (p['current'] as Rec)[key]);
     }
   }
   if (c.arr(value['offers'], '$.offers')) {
     if (value['offers'].length === 0) c.fail('$.offers', 'at least one offer');
     value['offers'].forEach((o, i) => checkOffer(c, o, `$.offers[${i}]`));
   }
-  checkCaveats(c, value['caveats'], '$.caveats');
-  return c.issues;
+  return c.finish(value['caveats']);
 }
 
 export function isManifestV1(value: unknown): value is ManifestV1 {
